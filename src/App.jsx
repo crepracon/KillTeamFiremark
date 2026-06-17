@@ -3,6 +3,7 @@ import {
   Plus, Minus, Trash2, X, Check, ChevronLeft, ChevronRight,
   Shield, Swords, Skull, Play, RotateCcw, Users, Crosshair, Target,
   Zap, Flag, Pencil, ArrowLeft, Footprints, Package, ScrollText, Copy, Search,
+  Square, CheckSquare, Eye, EyeOff,
 } from "lucide-react";
 import { get, set } from "idb-keyval";
 import libraryTeams from "./data/kt24_teams.json";
@@ -406,8 +407,8 @@ function TeamsView({ teams, setTeams }) {
         {teams.map((t) => (
           <div key={t.id} className="team-row">
             <button className="team-row-main" onClick={() => setEditing(t.id)}>
-              <div className="team-row-name">{t.name}</div>
-              <div className="team-row-sub">{t.faction || "No faction set"}</div>
+              <div className="team-row-name">{shl(t.name)}</div>
+              <div className="team-row-sub">{shl(t.faction) || "No faction set"}</div>
               {(() => {
                 const vs = checkTeamComposition(t);
                 return vs.length > 0 ? (
@@ -1156,8 +1157,9 @@ function GameSetup({ teams, setGame }) {
     const t = teams.find((x) => x.id === p.teamId);
     return {
       id: p.id, name: p.name, group: p.group,
-      teamId: t.id, teamName: t.name, faction: t.faction,
+      teamId: t.id, teamName: t.name, faction: t.faction, killteamId: t.killteamId || null,
       cp: t.cpStart, vp: 0, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
+      tacOps: [], scoredTacOps: [],
       ploys: t.ploys, equipment: t.equipment.filter((e) => e.selected),
       ops: t.operatives.map((o) => ({ ...o, cur: o.wounds, activated: false })),
     };
@@ -1362,6 +1364,9 @@ function GameBoard({ teams, game, setGame }) {
           }));
           if (!isActive) log(`${s.name} used ${p.name} (−${p.cp} CP)`);
         }}
+        onAddTacOp={(op) => patchSide(active, (s) => ({ ...s, tacOps: [...(s.tacOps || []), op] }))}
+        onRemoveTacOp={(id) => patchSide(active, (s) => ({ ...s, tacOps: (s.tacOps || []).filter(o => o.id !== id), scoredTacOps: (s.scoredTacOps || []).filter(x => x !== id) }))}
+        onScoreTacOp={(id) => patchSide(active, (s) => { const sc = s.scoredTacOps || []; return { ...s, scoredTacOps: sc.includes(id) ? sc.filter(x => x !== id) : [...sc, id] }; })}
         aplBonuses={aplBonuses}
         onAplBonus={grantApl}
         enemyOps={game.sides[1 - active].ops}
@@ -1387,7 +1392,92 @@ function GameBoard({ teams, game, setGame }) {
   );
 }
 
-function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, aplBonuses, onAplBonus, enemyOps, tp, phase, showRules, onToggleRules, log }) {
+function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp }) {
+  const [picking, setPicking] = useState(false);
+  const [openDesc, setOpenDesc] = useState(null);
+  const ktId = side.killteamId;
+  const selected = side.tacOps || [];
+  const scored = side.scoredTacOps || [];
+  const archetypes = archetypesMap[ktId] || [];
+  const factionOps = ktId ? tacopsData.factionSpecific.filter(op => op.killteamId === ktId) : [];
+  const universalOps = tacopsData.universal.filter(op => archetypes.includes(op.archetype));
+  const selectedIds = new Set(selected.map(o => o.id));
+  const availFaction = factionOps.filter(op => !selectedIds.has(op.id));
+  const availUniversal = universalOps.filter(op => !selectedIds.has(op.id));
+  const canAdd = selected.length < 3;
+
+  const handlePick = (op) => {
+    onAddTacOp(op);
+    if (selected.length >= 2) setPicking(false);
+  };
+
+  return (
+    <div className="game-tacops">
+      <div className="game-tacops-head">
+        <span className="game-tacops-label">Tac Ops <span className="game-tacops-count">{selected.length}/3</span></span>
+        {canAdd && (
+          <button className={"game-tacops-add-btn" + (picking ? " active" : "")} onClick={() => setPicking(p => !p)}>
+            {picking ? <X size={14} /> : <Plus size={14} />}
+          </button>
+        )}
+      </div>
+
+      {selected.length === 0 && !picking && (
+        <div className="game-tacops-empty">Tap + to select up to 3 tac ops for this game</div>
+      )}
+
+      {selected.map(op => {
+        const isScored = scored.includes(op.id);
+        const isOpen = openDesc === op.id;
+        return (
+          <div key={op.id} className={"game-tacop-row" + (isScored ? " scored" : "")}>
+            <div className="game-tacop-main">
+              <button className="game-tacop-score" onClick={() => onScoreTacOp(op.id)} title={isScored ? "Mark unscored" : "Mark scored"}>
+                {isScored ? <CheckSquare size={16} /> : <Square size={16} />}
+              </button>
+              <button className="game-tacop-name" onClick={() => setOpenDesc(isOpen ? null : op.id)}>
+                {op.name}
+                <ChevronRight size={12} className={"tacop-chevron" + (isOpen ? " open" : "")} />
+              </button>
+              <button className="game-tacop-remove" onClick={() => { onRemoveTacOp(op.id); if (openDesc === op.id) setOpenDesc(null); }}>
+                <X size={12} />
+              </button>
+            </div>
+            {isOpen && op.description && (
+              <div className="game-tacop-desc">{renderTacOpDesc(op.description)}</div>
+            )}
+          </div>
+        );
+      })}
+
+      {picking && (
+        <div className="game-tacops-picker">
+          {availFaction.length > 0 && (
+            <>
+              <div className="game-tacops-pick-head">Faction</div>
+              {availFaction.map(op => (
+                <button key={op.id} className="game-tacops-pick-item" onClick={() => handlePick(op)}>{op.name}</button>
+              ))}
+            </>
+          )}
+          {availUniversal.length > 0 && (
+            <>
+              <div className="game-tacops-pick-head universal">Universal</div>
+              {availUniversal.map(op => (
+                <button key={op.id} className="game-tacops-pick-item" onClick={() => handlePick(op)}>{op.name}</button>
+              ))}
+            </>
+          )}
+          {availFaction.length === 0 && availUniversal.length === 0 && (
+            <div className="game-tacops-empty">No more available tac ops</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, aplBonuses, onAplBonus, enemyOps, tp, phase, showRules, onToggleRules, log }) {
 
   const normalKills = side.normalKills || 0;
   const smallKills = side.smallKills || 0;
@@ -1531,6 +1621,8 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
         );
       })()}
 
+      <GameTacOps side={side} onAddTacOp={onAddTacOp} onRemoveTacOp={onRemoveTacOp} onScoreTacOp={onScoreTacOp} />
+
       <div className="op-grid">
         {side.ops.map((o) => {
           const activatedOp = side.ops.find((x) => {
@@ -1649,6 +1741,9 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
           <button className={"status-btn ready" + (status === "ready" && !down ? " on" : "")} onClick={() => setStatus("ready")}>Ready</button>
           <button className={"status-btn activated" + (status === "activated" && !down ? " on" : "")} onClick={() => setStatus("activated")}>Activated</button>
           <button className={"status-btn unalived" + (status === "unalived" || healthDown ? " on" : "")} onClick={() => setStatus("unalived")}>Un-alived</button>
+          <span className="order-sep" />
+          <button className={"status-btn order-conceal" + (op.order === "conceal" ? " on" : "")} onClick={() => onChange({ order: op.order === "conceal" ? null : "conceal" })}><Eye size={12} /> Conceal</button>
+          <button className={"status-btn order-engage" + (op.order === "engage" ? " on" : "")} onClick={() => onChange({ order: op.order === "engage" ? null : "engage" })}><Crosshair size={12} /> Engage</button>
         </div>
         {activationError && (
           <div className="activation-error">{activatedOpName} is already activated — deselect them first.</div>
@@ -1905,21 +2000,25 @@ export default function App() {
     setSearchQuery(e.target.value);
     searchIdxRef.current = 0;
   };
-  const handleSearchKey = (e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
+  const [hitCount, setHitCount] = useState(0);
+  useEffect(() => {
+    if (!searchQuery || searchQuery.length < 2) { setHitCount(0); return; }
+    const t = setTimeout(() => setHitCount(document.querySelectorAll('.search-hl').length), 50);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+  const jumpToNextHit = () => {
     const hits = Array.from(document.querySelectorAll('.search-hl'));
     if (!hits.length) return;
     const idx = searchIdxRef.current % hits.length;
-    const el = hits[idx];
-    const scroller = document.querySelector('.app-scroll');
-    if (scroller && el) {
-      const sr = scroller.getBoundingClientRect();
-      const er = el.getBoundingClientRect();
-      const offset = er.top - sr.top + scroller.scrollTop - sr.height / 2 + er.height / 2;
-      scroller.scrollTo({ top: offset, behavior: 'smooth' });
-    }
+    hits[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    hits.forEach(h => h.classList.remove('search-hl-active'));
+    hits[idx].classList.add('search-hl-active');
     searchIdxRef.current = idx + 1;
+  };
+  const handleSearchKey = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    jumpToNextHit();
   };
 
   useEffect(() => {
@@ -1959,13 +2058,18 @@ export default function App() {
           <input
             className="search-input"
             type="text"
-            placeholder="Search… (Enter to jump)"
+            placeholder="Search…"
             value={searchQuery}
             onChange={handleSearchChange}
             onKeyDown={handleSearchKey}
           />
+          {searchQuery && searchQuery.length >= 2 && (
+            <button className="search-count" onClick={jumpToNextHit} title="Jump to next match">
+              {hitCount > 0 ? `${hitCount} found` : "no match"}
+            </button>
+          )}
           {searchQuery && (
-            <button className="search-clear" onClick={() => setSearchQuery("")}>
+            <button className="search-clear" onClick={() => { setSearchQuery(""); searchIdxRef.current = 0; }}>
               <X size={12} />
             </button>
           )}
@@ -2018,7 +2122,10 @@ const CSS = `
 .search-input::placeholder{color:var(--muted2)}
 .search-clear{background:none;border:none;color:var(--muted2);cursor:pointer;display:flex;align-items:center;padding:0;flex-shrink:0}
 .search-clear:hover{color:var(--text)}
-.search-hl{background:var(--amber);color:#111;border-radius:2px;padding:0 1px;font-weight:700}
+.search-count{background:none;border:none;font-family:var(--mono);font-size:11px;color:var(--teal);cursor:pointer;padding:0;flex-shrink:0;white-space:nowrap}
+.search-count:hover{color:var(--text)}
+.search-hl{background:rgba(233,162,59,.35);color:var(--text);border-radius:2px;padding:0 1px;font-weight:700;outline:1px solid rgba(233,162,59,.5)}
+.search-hl-active{background:var(--amber)!important;color:#111!important;outline:2px solid var(--amber)!important}
 
 /* tab bar */
 .tabbar{display:flex;border-top:1px solid var(--line);background:var(--bg2)}
@@ -2250,11 +2357,14 @@ select.inp{appearance:none}
 .op-id{width:100%}
 .op-name{font-family:var(--display);font-weight:600;font-size:23px;letter-spacing:.3px;line-height:1.1}
 .op-role{font-size:16px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
-.status-btns{display:flex;flex-direction:row;gap:6px;margin-top:8px;flex-wrap:wrap}
-.status-btn{border:1px solid var(--line2);background:var(--bg);color:var(--muted);font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:1px;text-transform:uppercase;padding:4px 8px;border-radius:2px;cursor:pointer;white-space:nowrap}
+.status-btns{display:flex;flex-direction:row;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.status-btn{border:1px solid var(--line2);background:var(--bg);color:var(--muted);font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:1px;text-transform:uppercase;padding:4px 8px;border-radius:2px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
 .status-btn.ready.on{background:var(--green);border-color:var(--green);color:#fff}
 .status-btn.activated.on{background:var(--amber);border-color:var(--amber);color:#fff}
 .status-btn.unalived.on{background:var(--down);border-color:var(--down);color:#fff}
+.order-sep{width:1px;height:22px;background:var(--line2);flex-shrink:0;margin:0 2px}
+.status-btn.order-conceal.on{background:rgba(86,180,211,.25);border-color:var(--teal);color:var(--teal)}
+.status-btn.order-engage.on{background:rgba(233,162,59,.2);border-color:var(--amber);color:var(--amber)}
 .op-stats{display:flex;gap:14px;margin-top:6px;font-family:var(--mono)}
 .op-stats span{display:flex;align-items:flex-end;gap:4px}
 .stat-val{font-size:18px;font-weight:700;color:var(--text)}
@@ -2456,6 +2566,34 @@ select.inp{appearance:none}
 .tacop-body p{margin:0}
 .tacop-body ul{padding-left:16px;display:flex;flex-direction:column;gap:4px}
 .tacop-body strong{color:var(--text);font-weight:600}
+
+/* ── GAME TAC OPS ────────────────────────────────────────────────── */
+.game-tacops{background:var(--panel2);border:1px solid var(--line);border-radius:4px;margin-bottom:10px;overflow:hidden}
+.game-tacops-head{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line)}
+.game-tacops-label{font-family:var(--display);font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--amber)}
+.game-tacops-count{font-size:11px;color:var(--muted);font-family:var(--mono);margin-left:5px;font-weight:400;letter-spacing:0}
+.game-tacops-add-btn{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--line2);border-radius:3px;background:none;color:var(--muted);cursor:pointer}
+.game-tacops-add-btn:hover,.game-tacops-add-btn.active{background:var(--amber);color:#000;border-color:var(--amber)}
+.game-tacops-empty{padding:10px 12px;font-size:13px;color:var(--muted);font-style:italic}
+.game-tacop-row{border-top:1px solid var(--line)}
+.game-tacop-row.scored .game-tacop-score{color:var(--teal)}
+.game-tacop-row.scored .game-tacop-name{color:var(--muted);text-decoration:line-through}
+.game-tacop-main{display:flex;align-items:center;gap:8px;padding:8px 10px}
+.game-tacop-score{background:none;border:none;cursor:pointer;color:var(--muted2);display:flex;align-items:center;flex-shrink:0;padding:0}
+.game-tacop-score:hover{color:var(--teal)}
+.game-tacop-name{flex:1;background:none;border:none;cursor:pointer;text-align:left;color:var(--text);font-size:14px;display:flex;align-items:center;gap:6px;padding:0}
+.game-tacop-name .tacop-chevron{color:var(--muted2)}
+.game-tacop-remove{background:none;border:none;cursor:pointer;color:var(--muted2);display:flex;align-items:center;flex-shrink:0;padding:0}
+.game-tacop-remove:hover{color:var(--red)}
+.game-tacop-desc{padding:8px 12px 10px 38px;font-size:13px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.game-tacop-desc p{margin:0}
+.game-tacop-desc ul{padding-left:16px;display:flex;flex-direction:column;gap:3px}
+.game-tacop-desc strong{color:var(--text);font-weight:600}
+.game-tacops-picker{border-top:1px solid var(--line);background:var(--bg);max-height:240px;overflow-y:auto}
+.game-tacops-pick-head{font-size:11px;font-family:var(--display);letter-spacing:1.5px;text-transform:uppercase;color:var(--amber);padding:6px 12px 2px;font-weight:700}
+.game-tacops-pick-head.universal{color:var(--teal)}
+.game-tacops-pick-item{display:block;width:100%;background:none;border:none;border-bottom:1px solid var(--line);text-align:left;padding:9px 14px;font-size:14px;color:var(--text);cursor:pointer}
+.game-tacops-pick-item:hover{background:var(--panel2);color:var(--amber)}
 
 /* ── VIOLATIONS ─────────────────────────────────────────────────── */
 .team-violations{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
