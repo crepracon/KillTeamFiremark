@@ -368,7 +368,7 @@ function TeamsView({ teams, setTeams }) {
     const copy = {
       ...libTeam,
       id: uid(),
-      killteamId: libTeam.id,
+      killteamId: KT_ID_MAP[libTeam.name] || libTeam.id,
       operatives: libTeam.operatives.map((o) => ({
         ...o, id: uid(),
         weapons: o.weapons.map((w) => ({ ...w, id: uid() })),
@@ -489,7 +489,7 @@ function renderTacOpDesc(text) {
 
 function TacOpsViewer({ team }) {
   const [openId, setOpenId] = useState(null);
-  const ktId = team.killteamId || KT_ID_MAP[team.name];
+  const ktId = KT_ID_MAP[team.name] || team.killteamId;
 
   if (!ktId) {
     return (
@@ -1177,7 +1177,7 @@ function GameSetup({ teams, setGame }) {
     if (!t) return null;
     return {
       id: p.id, name: p.name, group: p.group,
-      teamId: t.id, teamName: t.name, faction: t.faction, killteamId: t.killteamId || KT_ID_MAP[t.name] || null,
+      teamId: t.id, teamName: t.name, faction: t.faction, killteamId: KT_ID_MAP[t.name] || t.killteamId || null,
       cp: t.cpStart, vp: 0, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
       tacOps: [], scoredTacOps: [],
       ploys: t.ploys, equipment: t.equipment.filter((e) => e.selected),
@@ -2004,7 +2004,7 @@ function migrateGameWeaponFields(g) {
         tacOps: [],
         scoredTacOps: [],
         ...patched,
-        killteamId: patched.killteamId || KT_ID_MAP[patched.teamName] || null,
+        killteamId: KT_ID_MAP[patched.teamName] || patched.killteamId || null,
       };
     }),
   };
