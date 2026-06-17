@@ -255,6 +255,25 @@ function renderNotePara(text) {
 
 const GROUP_COLORS = ["#e9a23b", "#46a7bd", "#d6453f", "#5fae6e", "#a87bd6", "#d68a46"];
 
+const KT_ID_MAP = {
+  "Angels Of Death":"IMP-AOD","Battleclade":"IMP-BC","Blades Of Khaine":"AEL-BOK",
+  "Blooded":"CHAOS-BLD","Brood Brothers":"TYR-BBRO","Canoptek Circle":"NEC-CAN",
+  "Celestian Insidiants":"IMP-CI","Chaos Cult":"CHAOS-CULT","Corsair Voidscarred":"AEL-COR",
+  "Death Korps":"IMP-DKK","Deathwatch":"IMP-DW","Elucidian Starstriders":"IMP-ESS",
+  "Exaction Squad":"IMP-AES","Farstalker Kinband":"TAU-FSKB","Fellgor Ravagers":"CHAOS-FELL",
+  "Gellerpox Infected":"CHAOS-GPI","Goremongers":"CHAOS-GORE","Hand Of The Archon":"AEL-HOTA",
+  "Hearthkyn Salvagers":"VOT-HKS","Hernkyn Yaegirs":"VOT-HKY","Hierotek Circle":"NEC-HIER",
+  "Hunter Clade":"IMP-HC","Imperial Navy Breachers":"IMP-INB","Inquisitorial Agents":"IMP-INQ",
+  "Kasrkin":"IMP-KAS","Kommandos":"ORK-KOM","Legionaries":"CHAOS-LEG","Mandrakes":"AEL-MND",
+  "Murderwing":"CHAOS-MW","Nemesis Claw":"CHAOS-NC","Novitiates":"IMP-NOV",
+  "Pathfinders":"TAU-PF","Phobos Strike Team":"IMP-PHO","Plague Marines":"CHAOS-PM",
+  "Ratlings":"IMP-RAT","Raveners":"TYR-RAV","Sanctifiers":"IMP-SANC","Scout Squad":"IMP-SCT",
+  "Spectre Squad":"IMP-SPECT","Strike Force Variel":"IMP-SFV","Tempestus Aquilon":"IMP-TEMPAQ",
+  "Vespid Stingwings":"TAU-VESP","Void-Dancer Troupe":"AEL-VDT","Warp Coven":"CHAOS-WC",
+  "Wolf Scouts":"IMP-WS","Wrecka Krew":"ORK-WK","Wyrmblade":"TYR-WB",
+  "XV26 Stealth Battlesuits":"TAU-XV26",
+};
+
 /* ------------------------------------------------------------------ */
 /* seed data                                                          */
 /* ------------------------------------------------------------------ */
@@ -470,12 +489,12 @@ function renderTacOpDesc(text) {
 
 function TacOpsViewer({ team }) {
   const [openId, setOpenId] = useState(null);
-  const ktId = team.killteamId;
+  const ktId = team.killteamId || KT_ID_MAP[team.name];
 
   if (!ktId) {
     return (
       <div className="empty">
-        <p>Add this team from the Library to see its Tac Ops.</p>
+        <p>No tac ops data found for this team.</p>
       </div>
     );
   }
@@ -1155,9 +1174,10 @@ function GameSetup({ teams, setGame }) {
 
   const buildSide = (p) => {
     const t = teams.find((x) => x.id === p.teamId);
+    if (!t) return null;
     return {
       id: p.id, name: p.name, group: p.group,
-      teamId: t.id, teamName: t.name, faction: t.faction, killteamId: t.killteamId || null,
+      teamId: t.id, teamName: t.name, faction: t.faction, killteamId: t.killteamId || KT_ID_MAP[t.name] || null,
       cp: t.cpStart, vp: 0, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
       tacOps: [], scoredTacOps: [],
       ploys: t.ploys, equipment: t.equipment.filter((e) => e.selected),
@@ -1170,7 +1190,7 @@ function GameSetup({ teams, setGame }) {
     if (!canStart) return;
     setGame({
       tp: 1, phase: "initiative",
-      sides: players.map(buildSide),
+      sides: players.map(buildSide).filter(Boolean),
       log: [{ id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now() }],
     });
   };
@@ -1369,7 +1389,7 @@ function GameBoard({ teams, game, setGame }) {
         onScoreTacOp={(id) => patchSide(active, (s) => { const sc = s.scoredTacOps || []; return { ...s, scoredTacOps: sc.includes(id) ? sc.filter(x => x !== id) : [...sc, id] }; })}
         aplBonuses={aplBonuses}
         onAplBonus={grantApl}
-        enemyOps={game.sides[1 - active].ops}
+        enemyOps={game.sides.filter((_, i) => i !== active).flatMap(s => s.ops)}
         tp={game.tp}
         phase={game.phase}
         showRules={showRules}
@@ -1672,11 +1692,12 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
     setUsedActions(prev => { const n = new Set(prev); n.has(name) ? n.delete(name) : n.add(name); return n; });
   };
 
-  const displayApl = Math.max(0, op.apl + (aplBonus || 0) - usedAbilities.size - usedActions.size);
+  const displayApl = Math.max(0, (op.apl || 0) + (aplBonus || 0) - usedAbilities.size - usedActions.size);
 
-  const half = Math.ceil(op.wounds / 2);
+  const wounds = op.wounds || 1;
+  const half = Math.ceil(wounds / 2);
   const healthDown = op.cur <= 0;
-  const injured = !healthDown && op.cur <= Math.floor(op.wounds / 2);
+  const injured = !healthDown && op.cur <= Math.floor(wounds / 2);
   const ratio = op.cur / op.wounds;
   const barColor = healthDown ? "var(--down)" : injured ? "var(--red)" : ratio > 0.66 ? "var(--green)" : "var(--amber)";
 
@@ -1749,7 +1770,7 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
           <div className="activation-error">{activatedOpName} is already activated — deselect them first.</div>
         )}
         <div className="op-stats">
-          <span><Zap size={24} className="stat-icon" /><span className={"stat-val" + (displayApl < op.apl ? " stat-depleted" : "")}>{displayApl}</span><span className="stat-lbl">APL</span></span>
+          <span><Zap size={24} className="stat-icon" /><span className={"stat-val" + (displayApl < (op.apl || 0) ? " stat-depleted" : "")}>{displayApl}</span><span className="stat-lbl">APL</span></span>
           <span><Footprints size={24} className="stat-icon" /><span className="stat-val">{op.move}"{injured ? <em className="pen">−2</em> : ""}</span><span className="stat-lbl">Move</span></span>
           <span><Shield size={24} className="stat-icon" /><span className="stat-val">{op.save}+</span><span className="stat-lbl">Save</span></span>
         </div>
@@ -1764,7 +1785,7 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
         <div className="wound-row">
           <button className="w-btn" onClick={() => setCur(op.cur - 1)} aria-label="damage"><Minus size={14} /></button>
           <div className="pips" role="group" aria-label="wounds">
-            {Array.from({ length: op.wounds }).map((_, i) => (
+            {Array.from({ length: wounds }).map((_, i) => (
               <button key={i} className={"pip" + (i < op.cur ? " on" : "")}
                 style={i < op.cur ? { background: barColor } : undefined}
                 onClick={() => setCur(i + 1)} aria-label={`set ${i + 1} wounds`} />
@@ -1973,12 +1994,17 @@ function migrateGameWeaponFields(g) {
     ...g,
     sides: g.sides.map((side) => {
       const lib = libraryTeams.find((l) => l.name === side.teamName);
-      if (!lib) return side;
-      return {
+      const patched = lib ? {
         ...side,
         ops: side.ops.map((op) =>
           patchOpWeapons(op, lib.operatives.find((lo) => lo.name === op.name))
         ),
+      } : side;
+      return {
+        tacOps: [],
+        scoredTacOps: [],
+        ...patched,
+        killteamId: patched.killteamId || KT_ID_MAP[patched.teamName] || null,
       };
     }),
   };
