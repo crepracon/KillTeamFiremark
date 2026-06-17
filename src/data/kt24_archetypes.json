@@ -1,0 +1,210 @@
+﻿{
+    "AEL-VDT":  [
+                    "Infiltration",
+                    "Recon"
+                ],
+    "VOT-HKS":  [
+                    "Recon",
+                    "Security"
+                ],
+    "IMP-TEMPAQ":  [
+                       "Recon",
+                       "Seek And Destroy"
+                   ],
+    "IMP-CI":  [
+                   "Security",
+                   "Seek And Destroy"
+               ],
+    "ORK-KOM":  [
+                    "Seek And Destroy",
+                    "Infiltration"
+                ],
+    "IMP-AES":  [
+                    "Security",
+                    "Seek And Destroy"
+                ],
+    "TAU-VESP":  [
+                     "Recon",
+                     "Seek And Destroy"
+                 ],
+    "IMP-SPECT":  [
+                      "Infiltration",
+                      "Recon"
+                  ],
+    "TYR-WB":  [
+                   "Seek And Destroy",
+                   "Infiltration"
+               ],
+    "CHAOS-GPI":  [
+                      "Security",
+                      "Seek And Destroy"
+                  ],
+    "SPEC-ARCH":  [
+
+                  ],
+    "CHAOS-NC":  [
+                     "Infiltration",
+                     "Seek And Destroy"
+                 ],
+    "IMP-DW":  [
+                   "Seek And Destroy",
+                   "Security"
+               ],
+    "NEC-HIER":  [
+                     "Recon",
+                     "Security"
+                 ],
+    "SPEC-AMB":  [
+
+                 ],
+    "CHAOS-CULT":  [
+                       "Infiltration",
+                       "Seek And Destroy"
+                   ],
+    "AEL-COR":  [
+                    "Infiltration",
+                    "Recon"
+                ],
+    "IMP-SCT":  [
+                    "Infiltration",
+                    "Recon"
+                ],
+    "TYR-RAV":  [
+                    "Seek And Destroy",
+                    "Infiltration"
+                ],
+    "CHAOS-MW":  [
+                     "Recon",
+                     "Seek And Destroy"
+                 ],
+    "TAU-XV26":  [
+                     "Infiltration",
+                     "Recon"
+                 ],
+    "IMP-HC":  [
+                   "Recon",
+                   "Seek And Destroy"
+               ],
+    "IMP-KAS":  [
+                    "Security",
+                    "Seek And Destroy"
+                ],
+    "IMP-WS":  [
+                   "Seek And Destroy",
+                   "Recon"
+               ],
+    "IMP-SFV":  [
+                    "Seek And Destroy",
+                    "Infiltration"
+                ],
+    "SPEC-TITUS":  [
+
+                   ],
+    "CHAOS-FELL":  [
+                       "Recon",
+                       "Seek And Destroy"
+                   ],
+    "CHAOS-GORE":  [
+                       "Recon",
+                       "Seek And Destroy"
+                   ],
+    "CHAOS-LEG":  [
+                      "Security",
+                      "Seek And Destroy"
+                  ],
+    "IMP-DKK":  [
+                    "Security",
+                    "Seek And Destroy"
+                ],
+    "ORK-WK":  [
+                   "Seek And Destroy",
+                   "Security"
+               ],
+    "IMP-RAT":  [
+                    "Security",
+                    "Infiltration"
+                ],
+    "IMP-SANC":  [
+                     "Security",
+                     "Seek And Destroy"
+                 ],
+    "IMP-INB":  [
+                    "Security",
+                    "Seek And Destroy"
+                ],
+    "IMP-PHO":  [
+                    "Infiltration",
+                    "Recon"
+                ],
+    "IMP-AOD":  [
+                    "Security",
+                    "Seek And Destroy"
+                ],
+    "IMP-BC":  [
+                   "Infiltration",
+                   "Recon"
+               ],
+    "CHAOS-WC":  [
+                     "Recon",
+                     "Security"
+                 ],
+    "CHAOS-PM":  [
+                     "Security",
+                     "Seek And Destroy"
+                 ],
+    "VOT-HKY":  [
+                    "Infiltration",
+                    "Seek And Destroy"
+                ],
+    "IMP-INQ":  [
+                    "Recon",
+                    "Security",
+                    "Seek And Destroy",
+                    "Infiltration"
+                ],
+    "TYR-BBRO":  [
+                     "Infiltration",
+                     "Security"
+                 ],
+    "TAU-PF":  [
+                   "Infiltration",
+                   "Recon"
+               ],
+    "AEL-MND":  [
+                    "Infiltration",
+                    "Recon"
+                ],
+    "NEC-CAN":  [
+                    "Recon",
+                    "Security"
+                ],
+    "IMP-ESS":  [
+                    "Recon",
+                    "Security"
+                ],
+    "AEL-BOK":  [
+                    "Seek And Destroy",
+                    "Security",
+                    "Recon",
+                    "Infiltration"
+                ],
+    "CHAOS-BLD":  [
+                      "Infiltration",
+                      "Seek And Destroy"
+                  ],
+    "SPEC-NPO":  [
+
+                 ],
+    "TAU-FSKB":  [
+                     "Infiltration",
+                     "Recon"
+                 ],
+    "AEL-HOTA":  [
+                     "Recon",
+                     "Seek And Destroy"
+                 ],
+    "IMP-NOV":  [
+                    "Recon",
+                    "Security"
+                ]
+}

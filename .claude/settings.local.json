@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(New-Item *)",
+      "PowerShell(Get-Command *)",
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell($env:PATH -split \";\" | ForEach-Object { $_ })",
+      "PowerShell(Get-ChildItem \"C:\\\\Program Files\" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match \"node|nvm\" }; Get-ChildItem \"C:\\\\Users\\\\Chris\\\\AppData\\\\Local\" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match \"node|nvm\" } | Select-Object Name; Get-ChildItem \"C:\\\\Users\\\\Chris\\\\AppData\\\\Roaming\" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match \"node|nvm|npm\" } | Select-Object Name)",
+      "PowerShell(py *)",
+      "PowerShell(winget *)",
+      "PowerShell(winget install *)",
+      "PowerShell([System.IO.File]::ReadAllText\\(\"C:\\\\Users\\\\Chris\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Chris-Desktop-Killteam-App\\\\195b6d5b-f97c-4a9d-957b-5dbc37ddb305\\\\tasks\\\\bzgzkm9zn.output\"\\))",
+      "PowerShell(Start-Sleep -Seconds 120; [System.IO.File]::ReadAllText\\(\"C:\\\\Users\\\\Chris\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\C--Users-Chris-Desktop-Killteam-App\\\\195b6d5b-f97c-4a9d-957b-5dbc37ddb305\\\\tasks\\\\bzgzkm9zn.output\"\\) 2>&1)",
+      "PowerShell(npm *)",
+      "PowerShell(npm install *)",
+      "PowerShell(npm run *)",
+      "WebFetch(domain:api.github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:ktdash.app)",
+      "PowerShell(Invoke-RestMethod \"https://api.github.com/repos/vjosset/ktdash-v4-public/contents\" | Select-Object name, type, size | Format-Table -AutoSize)",
+      "PowerShell($r = Invoke-RestMethod \"https://api.github.com/repos/vjosset/ktdash-v4-public\" -ErrorAction Stop; $r.default_branch)",
+      "PowerShell(Invoke-WebRequest -Uri \"http://localhost:5173\" -UseBasicParsing -TimeoutSec 5 | Select-Object StatusCode)"
+    ]
+  }
+}
