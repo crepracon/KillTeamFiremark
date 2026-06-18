@@ -1981,6 +1981,7 @@ function migrateWeaponFields(teams) {
     if (!lib) return team;
     return {
       ...team,
+      killteamId: KT_ID_MAP[team.name] || lib.id || team.killteamId,
       operatives: team.operatives.map((op) =>
         patchOpWeapons(op, lib.operatives.find((lo) => lo.name === op.name))
       ),
