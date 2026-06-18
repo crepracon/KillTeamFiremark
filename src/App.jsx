@@ -363,6 +363,7 @@ function Field({ label, children }) {
 function TeamsView({ teams, setTeams }) {
   const [editing, setEditing] = useState(null);
   const [showLibrary, setShowLibrary] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
   const addFromLibrary = (libTeam) => {
     const copy = {
@@ -411,18 +412,20 @@ function TeamsView({ teams, setTeams }) {
       </div>
       <div className="teams-cta">
         <button className="btn btn-lg btn-amber btn-cta" onClick={() => setShowLibrary(true)}><ScrollText size={20} /> Killteam Library</button>
-        <button className="btn btn-lg btn-amber btn-cta" onClick={addTeam}><Plus size={20} /> New team</button>
+        <button className={"btn btn-lg btn-amber btn-cta" + (showRules ? " on" : "")} onClick={() => setShowRules(v => !v)}><ScrollText size={20} /> Rules</button>
       </div>
 
-      {teams.length === 0 && (
+      {showRules && <RulesView />}
+
+      {!showRules && teams.length === 0 && (
         <div className="empty">
           <Users size={28} />
-          <p>No teams yet. Build one, then take it into a game.</p>
-          <button className="btn btn-amber" onClick={addTeam}><Plus size={16} /> New team</button>
+          <p>No teams yet. Add one from the Killteam Library to get started.</p>
+          <button className="btn btn-amber" onClick={() => setShowLibrary(true)}><ScrollText size={16} /> Killteam Library</button>
         </div>
       )}
 
-      <div className="team-list">
+      {!showRules && <div className="team-list">
         {teams.map((t) => (
           <div key={t.id} className="team-row">
             <button className="team-row-main" onClick={() => setEditing(t.id)}>
@@ -451,7 +454,7 @@ function TeamsView({ teams, setTeams }) {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -2163,9 +2166,9 @@ const CSS = `
 .search-hl-active{background:var(--amber)!important;color:#111!important;outline:2px solid var(--amber)!important}
 
 /* tab bar */
-.tabbar{display:flex;border-top:1px solid var(--line);background:var(--bg2)}
-.tab{flex:1;position:relative;background:none;border:none;color:var(--muted2);padding:9px 0 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:var(--display);font-size:14px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer}
-.tab.on{color:var(--amber)}
+.tabbar{display:flex;border-top:2px solid var(--line);background:var(--bg2)}
+.tab{flex:1;position:relative;background:none;border:none;color:var(--muted);padding:9px 0 7px;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:var(--display);font-size:14px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;border-top:3px solid transparent;transition:color .15s,border-color .15s,background .15s}
+.tab.on{color:var(--amber);border-top-color:var(--amber);background:rgba(233,162,59,.07)}
 .tab-live{position:absolute;top:7px;right:calc(50% - 26px);width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)}
 
 /* generic views */
