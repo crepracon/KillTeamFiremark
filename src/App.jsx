@@ -487,14 +487,22 @@ function renderTacOpDesc(text) {
   return elements;
 }
 
+function resolveKtId(name, killteamId) {
+  if (KT_ID_MAP[name]) return KT_ID_MAP[name];
+  const fuzzy = Object.keys(KT_ID_MAP).find(k => name.includes(k));
+  if (fuzzy) return KT_ID_MAP[fuzzy];
+  if (killteamId && /^[A-Z]+-/.test(killteamId)) return killteamId;
+  return null;
+}
+
 function TacOpsViewer({ team }) {
   const [openId, setOpenId] = useState(null);
-  const ktId = KT_ID_MAP[team.name] || team.killteamId;
+  const ktId = resolveKtId(team.name, team.killteamId);
 
   if (!ktId) {
     return (
       <div className="empty">
-        <p>No tac ops data found for this team.</p>
+        <p>No tac ops found for this team.</p>
       </div>
     );
   }
@@ -1415,7 +1423,7 @@ function GameBoard({ teams, game, setGame }) {
 function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp }) {
   const [picking, setPicking] = useState(false);
   const [openDesc, setOpenDesc] = useState(null);
-  const ktId = side.killteamId;
+  const ktId = resolveKtId(side.teamName || '', side.killteamId);
   const selected = side.tacOps || [];
   const scored = side.scoredTacOps || [];
   const archetypes = archetypesMap[ktId] || [];
@@ -1977,14 +1985,14 @@ function patchOpWeapons(op, libOp) {
 
 function migrateWeaponFields(teams) {
   return teams.map((team) => {
-    const lib = libraryTeams.find((l) => l.name === team.name);
-    if (!lib) return team;
+    const lib = libraryTeams.find((l) => l.name === team.name)
+      || libraryTeams.find((l) => team.name.includes(l.name));
     return {
       ...team,
-      killteamId: KT_ID_MAP[team.name] || lib.id || team.killteamId,
-      operatives: team.operatives.map((op) =>
+      killteamId: resolveKtId(team.name, team.killteamId) || (lib && lib.id) || team.killteamId,
+      operatives: lib ? team.operatives.map((op) =>
         patchOpWeapons(op, lib.operatives.find((lo) => lo.name === op.name))
-      ),
+      ) : team.operatives,
     };
   });
 }
