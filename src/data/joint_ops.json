@@ -1,0 +1,216 @@
+{
+  "_meta": {
+    "source": "https://wahapedia.ru/kill-team3/the-rules/the-missions/",
+    "section": "Joint Ops Mission Pack",
+    "fetchedDate": "2026-06-21",
+    "attribution": "Rules content via Wahapedia. Warhammer 40,000: Kill Team © Games Workshop."
+  },
+  "coreRules": [
+    {
+      "title": "Kill Team Selection",
+      "text": "Players use one kill team. Solo players select normally; cooperative players either split one team or take half of separate teams (rounding up). Rules with specific keywords apply only to matching operatives."
+    },
+    {
+      "title": "NPOs",
+      "text": "Non-player operatives are standard soldiers without kill team selection. Use the provided datacards or create custom ones from existing teams, ignoring inappropriate rules. Difficulty adjusts via combined Wounds stat."
+    },
+    {
+      "title": "Initiative",
+      "text": "Roll one D6 each for NPOs and the player team. NPOs always choose initiative if they win the roll."
+    },
+    {
+      "title": "Behaviour",
+      "text": "NPOs follow specified behaviours determining activation order. They perform the first applicable action from their behaviour sequence or become expended. In close quarters, NPOs perform Operate Hatch actions as needed."
+    },
+    {
+      "title": "Equipment",
+      "text": "NPO equipment comes from Kill Team Upgrade packs, set up as appropriate for the mission."
+    },
+    {
+      "title": "Gambit Step",
+      "text": "NPOs always pass during the Gambit step."
+    }
+  ],
+  "npoBehaviours": [
+    {
+      "name": "Brawler",
+      "summary": "This operative will move towards the enemy to fight them, but will seek cover on the way.",
+      "order": "When activated, if this NPO can perform either of its first two actions, give it an Engage order. Otherwise, give it a Conceal order.",
+      "actions": [
+        "Fight",
+        "Charge the closest enemy operative via shortest route",
+        "Reposition towards closest enemy operative, moving to cover if possible",
+        "Dash towards closest enemy operative, moving to cover if possible"
+      ]
+    },
+    {
+      "name": "Marksman",
+      "summary": "This operative will move to an ideal position to shoot the enemy.",
+      "order": "When activated, if this NPO can perform the Shoot action, give it an Engage order. Otherwise, give it a Conceal order.",
+      "actions": [
+        "Fall Back to cover (preferring positions with valid non-obscured targets, or near objective markers)",
+        "Shoot",
+        "Reposition to cover (preferring positions with valid non-obscured targets, or near objective markers)",
+        "Dash to cover (preferring positions with valid non-obscured targets, or near objective markers)"
+      ]
+    }
+  ],
+  "threatPrinciple": {
+    "summary": "When deciding NPO actions, apply the Threat Principle: go with the option that is worst for you.",
+    "activationPriority": [
+      "NPO can perform Fight or Shoot (per behaviour) and is most threatening",
+      "NPO is not in cover from any player operative",
+      "NPO is closest to a player operative"
+    ],
+    "repositionDash": "Move to cover that has a valid target; if multiple locations exist, select the one with the best valid target per the Shoot action priority.",
+    "shootPriority": [
+      "Target is not obscured",
+      "Target is not in cover",
+      "Target has an objective marker in their control range",
+      "Target is closest",
+      "Target is wounded",
+      "Target is ready"
+    ],
+    "fightPriority": [
+      "Target is wounded",
+      "Target has an objective marker in their control range",
+      "Target is ready"
+    ]
+  },
+  "npoDatacards": [
+    {
+      "name": "Trooper",
+      "behaviour": "Brawler",
+      "apl": 2,
+      "mov": "6\"",
+      "sv": "5+",
+      "w": 7,
+      "weapons": [
+        { "name": "Blades", "atk": 4, "hit": "4+", "dmg": "3/4", "rules": ["Ceaseless"] }
+      ],
+      "abilities": []
+    },
+    {
+      "name": "Trooper",
+      "behaviour": "Marksman",
+      "apl": 2,
+      "mov": "6\"",
+      "sv": "5+",
+      "w": 7,
+      "weapons": [
+        { "name": "Firearm", "atk": 4, "hit": "4+", "dmg": "2/3", "rules": [] },
+        { "name": "Special Weapon", "atk": 4, "hit": "4+", "dmg": "4/5", "rules": ["Piercing 1"], "note": "Only 1 in 3 Troopers may carry a special weapon" },
+        { "name": "Knife", "atk": 3, "hit": "4+", "dmg": "2/3", "rules": [] }
+      ],
+      "abilities": []
+    },
+    {
+      "name": "Tough",
+      "behaviour": "Brawler",
+      "apl": 2,
+      "mov": "6\"",
+      "sv": "4+",
+      "w": 10,
+      "weapons": [
+        { "name": "Blades", "atk": 4, "hit": "4+", "dmg": "4/5", "rules": ["Ceaseless"] }
+      ],
+      "abilities": []
+    },
+    {
+      "name": "Warrior",
+      "behaviour": "Marksman",
+      "apl": 2,
+      "mov": "6\"",
+      "sv": "4+",
+      "w": 8,
+      "weapons": [
+        { "name": "Firearm", "atk": 4, "hit": "4+", "dmg": "3/4", "rules": [] },
+        { "name": "Knife", "atk": 3, "hit": "4+", "dmg": "2/3", "rules": [] }
+      ],
+      "abilities": []
+    },
+    {
+      "name": "Heavy",
+      "behaviour": "Brawler",
+      "apl": 3,
+      "mov": "6\"",
+      "sv": "3+",
+      "w": 14,
+      "weapons": [
+        { "name": "Blades", "atk": 5, "hit": "3+", "dmg": "4/5", "rules": ["Ceaseless"] }
+      ],
+      "abilities": ["This operative can perform two Fight actions during its activation."]
+    },
+    {
+      "name": "Heavy",
+      "behaviour": "Marksman",
+      "apl": 3,
+      "mov": "6\"",
+      "sv": "3+",
+      "w": 14,
+      "weapons": [
+        { "name": "Firearm", "atk": 4, "hit": "3+", "dmg": "3/4", "rules": [] },
+        { "name": "Knife", "atk": 4, "hit": "3+", "dmg": "3/4", "rules": [] }
+      ],
+      "abilities": ["This operative can perform two Shoot actions during its activation."]
+    }
+  ],
+  "missions": [
+    {
+      "number": 1,
+      "name": "Breach",
+      "objective": "An enemy facility has been identified as a vital command post, supply base or other strategic asset that must be eliminated. With your operatives assembled, you must now secure entrance to the site.",
+      "npoSetup": "Any combination of NPOs with a combined Wounds total of up to 90. Set up with Conceal order wholly within the NPO drop zone, spread out and in cover where possible.",
+      "specialRules": [],
+      "missionActions": [],
+      "victoryConditions": [
+        { "result": "Players Win", "condition": "All NPOs are incapacitated." },
+        { "result": "Players Lose", "condition": "All player operatives are incapacitated." }
+      ]
+    },
+    {
+      "number": 2,
+      "name": "Sabotage",
+      "objective": "Having forced passage into the enemy facility, it now falls to your operatives to locate and sabotage key systems and strategic assets while eliminating the waves of enemy soldiers rushing to defend them.",
+      "npoSetup": "Any combination of NPOs with a combined Wounds total of up to 90. Set up with Conceal order wholly within the NPO drop zone, spread out and in cover where possible.",
+      "specialRules": [
+        {
+          "name": "Reinforcements",
+          "text": "During each strategy phase, if at least half of the NPOs are incapacitated, they call for reinforcements via a Strategic Gambit. Randomly select two incapacitated NPOs (excluding Heavy operatives) or one Heavy NPO. Set them up with Conceal order in cover within 3\" of the Reinforcement marker."
+        }
+      ],
+      "missionActions": [
+        {
+          "name": "Sabotage",
+          "ap": 1,
+          "text": "One objective marker the active operative controls is sabotaged. This action cannot be performed during the first turning point, while within an enemy operative's control range, or on an already-sabotaged objective marker."
+        }
+      ],
+      "victoryConditions": [
+        { "result": "Players Win", "condition": "Every objective marker has been sabotaged." },
+        { "result": "Players Lose", "condition": "All player operatives are incapacitated." }
+      ]
+    },
+    {
+      "number": 3,
+      "name": "Escape",
+      "objective": "The facility burns. Vital enemy assets have been annihilated thanks to your operatives' efforts. With vengeful foes closing in from all sides, now is the time to make good your escape.",
+      "npoSetup": "Any combination of NPOs with a combined Wounds total of up to 77. Set up with Conceal order wholly within the NPO drop zone, spread out and in cover where possible.",
+      "specialRules": [
+        {
+          "name": "Reinforcements",
+          "text": "During each strategy phase, if at least half of the NPOs are incapacitated, call for reinforcements via a Strategic Gambit. Randomly select two incapacitated NPOs (excluding Heavy operatives) or one Heavy NPO. Set them up with Conceal order in cover wholly within the NPO drop zone, within 6\" of the killzone edge, and more than 6\" from all player operatives."
+        },
+        {
+          "name": "Escape",
+          "text": "Player operatives can move wholly over the NPO killzone edge (this takes precedence over bases and the edge of the killzone). Any operative that does so has escaped — remove them from the killzone. The battle ends when no player operatives remain in the killzone."
+        }
+      ],
+      "missionActions": [],
+      "victoryConditions": [
+        { "result": "Players Win", "condition": "More than half (50%) of the player's operatives have escaped." },
+        { "result": "Players Lose", "condition": "Half or fewer of the player's operatives escaped." }
+      ]
+    }
+  ]
+}

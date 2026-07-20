@@ -1,4 +1,21 @@
 {
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$data = [Console]::In.ReadToEnd() | ConvertFrom-Json; $f = $data.tool_input.file_path; if ($f -and $f.StartsWith('C:\\Users\\Chris\\Desktop\\Killteam App\\') -and $f -notlike '*\\.claude\\*') { Set-Location 'C:\\Users\\Chris\\Desktop\\Killteam App'; npm run build 2>&1 | Out-Null }",
+            "shell": "powershell",
+            "async": true,
+            "timeout": 120,
+            "statusMessage": "Building dist..."
+          }
+        ]
+      }
+    ]
+  },
   "permissions": {
     "allow": [
       "PowerShell(New-Item *)",
@@ -19,7 +36,8 @@
       "WebFetch(domain:ktdash.app)",
       "PowerShell(Invoke-RestMethod \"https://api.github.com/repos/vjosset/ktdash-v4-public/contents\" | Select-Object name, type, size | Format-Table -AutoSize)",
       "PowerShell($r = Invoke-RestMethod \"https://api.github.com/repos/vjosset/ktdash-v4-public\" -ErrorAction Stop; $r.default_branch)",
-      "PowerShell(Invoke-WebRequest -Uri \"http://localhost:5173\" -UseBasicParsing -TimeoutSec 5 | Select-Object StatusCode)"
+      "PowerShell(Invoke-WebRequest -Uri \"http://localhost:5173\" -UseBasicParsing -TimeoutSec 5 | Select-Object StatusCode)",
+      "Bash(node -e ' *)"
     ]
   }
 }

@@ -1,0 +1,33 @@
+{
+  "_source": "https://wahapedia.ru/kill-team3/the-rules/tac-ops/",
+  "_note": "These are the ORIGINAL KT2024 core-rules tac ops (6 per archetype = 24 total). The app uses the 2025 Approved Ops replacements (12 total) in src/data/tacops.json. Descriptions below are WebFetch summaries — NOT verbatim GW text. GW IP: do not use these descriptions in any public release; source verbatim text from the official PDF or Wahapedia directly.",
+  "tacops": [
+    { "archetype": "Seek And Destroy", "name": "Headhunter",       "summary": "Reveal when enemy leader incapacitated. Score 1VP; score additional 1VP if revealed in turning points 1-2." },
+    { "archetype": "Seek And Destroy", "name": "Challenge",        "summary": "Reveal in TP1 target reveal; select a target enemy and a friendly operative. Score 1VP if that enemy is incapacitated by that friendly; additional 1VP if within engagement range." },
+    { "archetype": "Seek And Destroy", "name": "Rout",             "summary": "Reveal anytime in target reveal. Score 1VP if enemy incapacitated by friendly within opponent's drop zone; additional 1VP in subsequent turning points." },
+    { "archetype": "Seek And Destroy", "name": "Execution",        "summary": "Reveal at turning point end when more enemies than friendlies incapacitated. Score 1VP if condition met in 2+ TPs; additional 1VP if in 3+ TPs." },
+    { "archetype": "Seek And Destroy", "name": "Deadly Marksman",  "summary": "Secretly select friendly marksman. Reveal when marksman incapacitates an enemy via shooting while in own drop zone. Score 1VP for each additional enemy; score 1VP if marksman survives." },
+    { "archetype": "Seek And Destroy", "name": "Rob And Ransack",  "summary": "Reveal when enemy incapacitated by friendly within engagement range, away from other enemies. Score 1VP; additional 1VP if the friendly operative survives." },
+
+    { "archetype": "Security", "name": "Seize Ground",      "summary": "Reveal in TP1 target reveal; select a heavy terrain feature beyond drop zone. Score 1VP if friendly APL exceeds enemy APL nearby; additional 1VP if no enemies present and friendly APL ≥4." },
+    { "archetype": "Security", "name": "Hold The Line",     "summary": "Reveal anytime after TP1 in target reveal. Score 1VP if no enemies within your drop zone at turning point end; additional 1VP in subsequent TPs." },
+    { "archetype": "Security", "name": "Protect Assets",    "summary": "Reveal anytime in target reveal. Score 1VP if 2+ enemies incapacitated near objective markers or while carrying objectives during a TP; additional 1VP in subsequent TPs." },
+    { "archetype": "Security", "name": "Damage Limitation", "summary": "Reveal anytime after TP1 in target reveal. Score 1VP if no friendly operatives incapacitated during the turning point; additional 1VP in subsequent TPs." },
+    { "archetype": "Security", "name": "Plant Banner",      "summary": "Secretly select operative carrying banner token. Reveal when banner placed. Score 1VP if banner within opponent's drop zone; score 2VP if wholly within opponent's drop zone." },
+    { "archetype": "Security", "name": "Central Control",   "summary": "Reveal anytime in target reveal. Score 1VP if friendly APL exceeds enemy APL at killzone centre; additional 1VP in subsequent TPs." },
+
+    { "archetype": "Infiltration", "name": "Capture Hostage & Infiltrate", "summary": "Reveal when enemy incapacitated by friendly within engagement range, away from other enemies. Remove that friendly; score 1VP; additional 1VP if TP 3-4." },
+    { "archetype": "Infiltration", "name": "Behind Enemy Lines",           "summary": "Reveal anytime in target reveal. Score 1VP if friendlies are wholly within opponent's drop zone and away from enemies; additional 1VP in subsequent TPs." },
+    { "archetype": "Infiltration", "name": "Upload Viral Code",            "summary": "Reveal anytime in target reveal. Score 1VP when friendly performs upload action; additional 1VP in subsequent TPs." },
+    { "archetype": "Infiltration", "name": "Implant",                      "summary": "Reveal when striking an enemy in combat. Instead of damage, implant the operative; score 1VP; additional 1VP when two others are implanted." },
+    { "archetype": "Infiltration", "name": "Sabotage",                     "summary": "Reveal anytime in target reveal. Score 1VP when terrain sabotaged; additional 1VP for a second terrain feature." },
+    { "archetype": "Infiltration", "name": "Interloper",                   "summary": "Secretly select interloper operative. Must reveal when interloper performs the interlope action. Remove interloper; score 2VP." },
+
+    { "archetype": "Recon", "name": "Mark Target",          "summary": "Reveal when performing a shoot action targeting the enemy leader. Mark instead of damage; score 1VP; additional 1VP in subsequent TPs." },
+    { "archetype": "Recon", "name": "Triangulate",          "summary": "Reveal anytime in target reveal. Score 1VP when two killzone edges triangulated; additional 1VP for a third edge." },
+    { "archetype": "Recon", "name": "Plant Signal Beacon",  "summary": "Must reveal when performing the plant signal beacon action. Score 2VP if beacon is within opponent's drop zone at battle end." },
+    { "archetype": "Recon", "name": "Vantage",              "summary": "Reveal anytime in target reveal. Score 1VP when friendly performs vantage action; additional 1VP in subsequent TPs." },
+    { "archetype": "Recon", "name": "Retrieval",            "summary": "Reveal in TP1 target reveal; opponent places retrieval token outside vantage points and their drop zone. Score 1VP if friendly controls token; additional 1VP if carried." },
+    { "archetype": "Recon", "name": "Overrun",              "summary": "Reveal anytime in target reveal. Score 1VP if friendlies are wholly within each killzone quarter, away from centre; additional 1VP in subsequent TPs." }
+  ]
+}

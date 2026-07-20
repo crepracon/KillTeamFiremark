@@ -546,7 +546,7 @@
   "Hernkyn Yaegirs": {
     "size": 10,
     "selectionCount": 9,
-    "leader": { "name": "Yaegir Theyn" },
+    "leader": { "name": "Yeagir Theyn" },
     "operatives": [
       { "name": "Bladekyn", "unique": true },
       { "name": "Bombast", "unique": true },
@@ -642,7 +642,7 @@
     "size": 11,
     "selectionCount": 10,
     "leader": {
-      "name": "Imperial Navy Breacher Sergeant-At-Arms",
+      "name": "Navis Sergeant-At-Arms",
       "weaponOptions": [
         "Navis shotgun; Navis hatchet; Bolt pistol or Heirloom autopistol; Chainsword or Power weapon"
       ]
@@ -904,7 +904,7 @@
   "Pathfinders": {
     "size": 12,
     "selectionCount": 11,
-    "leader": { "name": "Pathfinder Shas'ui" },
+    "leader": { "name": "Shas'Ui Pathfinder" },
     "operatives": [
       { "name": "Assault Grenadier", "unique": true },
       { "name": "Blooded", "unique": true },
@@ -1214,7 +1214,7 @@
     "size": 8,
     "selectionCount": 5,
     "leader": {
-      "name": "Wrecka Krew Boss Nob",
+      "name": "Wrecka Boss Nob",
       "weaponOptions": [
         "Rokkit pistol; Smash hammer",
         "Two rokkit pistols; Choppa"

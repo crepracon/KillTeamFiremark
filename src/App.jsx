@@ -3,13 +3,16 @@ import {
   Plus, Minus, Trash2, X, Check, ChevronLeft, ChevronRight,
   Shield, Swords, Skull, Play, RotateCcw, Users, Crosshair, Target,
   Zap, Flag, Pencil, ArrowLeft, Footprints, Package, ScrollText, Copy, Search,
-  Square, CheckSquare, Eye, EyeOff,
+  Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download,
 } from "lucide-react";
-import { get, set } from "idb-keyval";
+import { get as idbGet, set as idbSet } from "idb-keyval";
+import { db, getPlayerId, generateGameCode, normalizeGame } from "./firebase.js";
+import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
 import tacopsData from "./data/tacops.json";
 import archetypesMap from "./data/kt24_archetypes.json";
 import compositionRules from "./data/kt_composition_rules.json";
+import jointOpsData from "./data/joint_ops.json";
 
 /* ------------------------------------------------------------------ */
 /* storage                                                            */
@@ -17,7 +20,7 @@ import compositionRules from "./data/kt_composition_rules.json";
 const store = {
   async load(key, fallback) {
     try {
-      const val = await get(key);
+      const val = await idbGet(key);
       return val !== undefined ? val : fallback;
     } catch {
       return fallback;
@@ -25,7 +28,7 @@ const store = {
   },
   async save(key, value) {
     try {
-      await set(key, value);
+      await idbSet(key, value);
     } catch (e) {
       console.error("save failed", e);
     }
@@ -69,6 +72,7 @@ const RULE_GLOSSARY = {
   'punishing':      'If you retain any critical successes, you can retain one of your fails as a normal success instead of discarding it.',
   'accurate':       'You can retain up to X attack dice as normal successes without rolling them.',
   'range':          'Only operatives within X" of the active operative can be valid targets.',
+  'vantage':        'An operative in a Vantage position gains Accurate based on elevation. Vantage 1 (2"+ high): gains Accurate 1. Vantage 2 (4"+ high): gains Accurate 2. Accurate X = retain up to X attack dice as normal successes without rolling.',
 };
 
 const WR_ABBREV = {
@@ -128,10 +132,24 @@ function checkTeamComposition(team) {
 
   const violations = [];
   const prefix = team.name.toLowerCase() + " ";
+
+  // Use libraryName (canonical type) if present, falling back to display name.
+  // This lets users rename operatives freely without breaking composition checks.
+  const typeName = (op) => op.libraryName || op.name;
+
   const norm = (name) => {
     const n = (name || "").toLowerCase().trim();
     return n.startsWith(prefix) ? n.slice(prefix.length) : n;
   };
+
+  const teamWords = team.name.toLowerCase().split(/\s+/);
+  const distPart = (name) => {
+    const words = (name || "").toLowerCase().trim().split(/\s+/);
+    let i = 0;
+    while (i < words.length && teamWords.includes(words[i])) i++;
+    return words.slice(i).join(" ");
+  };
+  const suffixMatch = (a, b) => a === b || a.endsWith(" " + b) || b.endsWith(" " + a);
 
   // 1. Size
   if (ops.length !== rules.size) {
@@ -139,13 +157,13 @@ function checkTeamComposition(team) {
   }
 
   // 2. Leader
-  const leaderOptions = rules.leader?.options
-    ? rules.leader.options.map(o => norm(o.name))
-    : rules.leader?.name ? [norm(rules.leader.name)] : [];
-  if (leaderOptions.length > 0) {
+  const leaderRuleNames = rules.leader?.options
+    ? rules.leader.options.map(o => o.name)
+    : rules.leader?.name ? [rules.leader.name] : [];
+  if (leaderRuleNames.length > 0) {
     const hasLeader = ops.some(o => {
-      const n = norm(o.name);
-      return leaderOptions.some(l => n === l || n.startsWith(l));
+      const opDist = distPart(typeName(o));
+      return leaderRuleNames.some(l => suffixMatch(opDist, distPart(l)));
     });
     if (!hasLeader) {
       const lName = rules.leader?.name || rules.leader?.options?.map(o => o.name).join(" / ");
@@ -153,10 +171,10 @@ function checkTeamComposition(team) {
     }
   }
 
-  // Count operative name bases (strip variant suffix like "(flamer)")
+  // Count operative type bases (strip variant suffix like "(flamer)")
   const nameCounts = {};
   for (const op of ops) {
-    const base = norm(op.name).replace(/\s*\(.*?\)\s*$/, "").trim();
+    const base = norm(typeName(op)).replace(/\s*\(.*?\)\s*$/, "").trim();
     nameCounts[base] = (nameCounts[base] || 0) + 1;
   }
 
@@ -282,7 +300,7 @@ const seedTeams = () => [
     id: uid(),
     name: "Example Cadre",
     faction: "Sample roster — edit or delete me",
-    cpStart: 4,
+    cpStart: 1,
     operatives: [
       {
         id: uid(), name: "Squad Leader", role: "Leader", apl: 3, move: 6,
@@ -364,6 +382,7 @@ function TeamsView({ teams, setTeams }) {
   const [editing, setEditing] = useState(null);
   const [showLibrary, setShowLibrary] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [showJointOps, setShowJointOps] = useState(false);
 
   const addFromLibrary = (libTeam) => {
     const copy = {
@@ -372,6 +391,7 @@ function TeamsView({ teams, setTeams }) {
       killteamId: KT_ID_MAP[libTeam.name] || libTeam.id,
       operatives: libTeam.operatives.map((o) => ({
         ...o, id: uid(),
+        libraryName: o.name,
         weapons: o.weapons.map((w) => ({ ...w, id: uid() })),
       })),
       ploys: libTeam.ploys.map((p) => ({ ...p, id: uid() })),
@@ -381,13 +401,19 @@ function TeamsView({ teams, setTeams }) {
   };
 
   const addTeam = () => {
-    const t = { id: uid(), name: "New Kill Team", faction: "", cpStart: 4, operatives: [], ploys: [], equipment: [] };
+    const t = { id: uid(), name: "New Kill Team", faction: "", cpStart: 1, operatives: [], ploys: [], equipment: [] };
     setTeams([...teams, t]);
     setEditing(t.id);
   };
 
   if (showLibrary) {
-    return <LibraryView onAdd={addFromLibrary} onBack={() => setShowLibrary(false)} />;
+    return <LibraryView
+      onAdd={addFromLibrary}
+      onBack={() => setShowLibrary(false)}
+      onYourTeams={() => { setShowLibrary(false); setShowRules(false); setShowJointOps(false); }}
+      onRules={() => { setShowLibrary(false); setShowRules(true); setShowJointOps(false); }}
+      onJointOps={() => { setShowLibrary(false); setShowJointOps(true); setShowRules(false); }}
+    />;
   }
 
   if (editing) {
@@ -412,12 +438,15 @@ function TeamsView({ teams, setTeams }) {
       </div>
       <div className="teams-cta">
         <button className="btn btn-lg btn-amber btn-cta" onClick={() => setShowLibrary(true)}><ScrollText size={20} /> Killteam Library</button>
-        <button className={"btn btn-lg btn-amber btn-cta" + (showRules ? " on" : "")} onClick={() => setShowRules(v => !v)}><ScrollText size={20} /> Rules</button>
+        <button className="btn btn-lg btn-amber btn-cta" onClick={() => { setShowRules(false); setShowJointOps(false); }}><Users size={20} /> Your Kill Teams</button>
+        <button className={"btn btn-lg btn-amber btn-cta" + (showRules ? " on" : "")} onClick={() => { setShowRules(v => !v); setShowJointOps(false); }}><ScrollText size={20} /> Rules</button>
+        <button className={"btn btn-lg btn-amber btn-cta" + (showJointOps ? " on" : "")} onClick={() => { setShowJointOps(v => !v); setShowRules(false); }}><Users size={20} /> Joint Ops</button>
       </div>
 
       {showRules && <RulesView />}
+      {showJointOps && <JointOpsView />}
 
-      {!showRules && teams.length === 0 && (
+      {!showRules && !showJointOps && teams.length === 0 && (
         <div className="empty">
           <Users size={28} />
           <p>No teams yet. Add one from the Killteam Library to get started.</p>
@@ -425,7 +454,7 @@ function TeamsView({ teams, setTeams }) {
         </div>
       )}
 
-      {!showRules && <div className="team-list">
+      {!showRules && !showJointOps && <div className="team-list">
         {teams.map((t) => (
           <div key={t.id} className="team-row">
             <button className="team-row-main" onClick={() => setEditing(t.id)}>
@@ -444,6 +473,7 @@ function TeamsView({ teams, setTeams }) {
               <span className="chip"><Users size={13} /> {t.operatives.length}</span>
               <span className="chip"><Zap size={13} /> {t.cpStart} CP</span>
               <ChevronRight size={18} className="muted" />
+              <TeamRulesLink team={t} iconOnly />
               <button
                 className="icon-btn danger"
                 onClick={() => setTeams(teams.filter((x) => x.id !== t.id))}
@@ -498,6 +528,205 @@ function resolveKtId(name, killteamId) {
   return null;
 }
 
+function getRulesPdfUrl(team) {
+  if (team.rulesPdf) return team.rulesPdf;
+  const id = resolveKtId(team.name, team.killteamId);
+  if (!id) return null;
+  const lib = libraryTeams.find((l) => l.id === id);
+  return lib?.rulesPdf || null;
+}
+
+function TeamRulesLink({ team, iconOnly = false }) {
+  const url = getRulesPdfUrl(team);
+  if (!url) return null;
+  const filename = `${(team.name || "Team").replace(/[\\/:*?"<>|]/g, "").trim()} Rules.pdf`;
+  return (
+    <a
+      className={iconOnly ? "icon-btn" : "btn btn-amber"}
+      href={url}
+      download={filename}
+      aria-label="Download team rules PDF"
+      title="Download team rules PDF"
+    >
+      <Download size={16} />
+      {!iconOnly && <span>Team Rules</span>}
+    </a>
+  );
+}
+
+function JointOpsView() {
+  const [openSections, setOpenSections] = useState(new Set(["core"]));
+  const toggle = (k) => setOpenSections(prev => {
+    const n = new Set(prev);
+    n.has(k) ? n.delete(k) : n.add(k);
+    return n;
+  });
+  const isOpen = (k) => openSections.has(k);
+
+  const Section = ({ id, title, children, color }) => (
+    <div className="acc-item">
+      <button className={"acc-head" + (isOpen(id) ? " open" : "")} onClick={() => toggle(id)}>
+        <span style={color ? { color } : {}}>{title}</span>
+        <ChevronRight size={18} className={"acc-chevron" + (isOpen(id) ? " open" : "")} />
+      </button>
+      {isOpen(id) && <div className="acc-body">{children}</div>}
+    </div>
+  );
+
+  const StatBlock = ({ card }) => (
+    <div className="jo-card">
+      <div className="jo-card-head">
+        <span className="jo-card-name">{card.name}</span>
+        <span className={"jo-card-behaviour " + card.behaviour.toLowerCase()}>{card.behaviour}</span>
+      </div>
+      <div className="jo-statline">
+        {[["APL", card.apl], ["MOV", card.mov], ["SV", card.sv], ["W", card.w]].map(([l, v]) => (
+          <div key={l} className="jo-stat">
+            <span className="jo-stat-val">{v}</span>
+            <span className="jo-stat-lbl">{l}</span>
+          </div>
+        ))}
+      </div>
+      <div className="jo-weapons">
+        {card.weapons.map((w, i) => (
+          <div key={i} className="jo-weap">
+            <div className="jo-weap-name">{w.name}</div>
+            <div className="jo-weap-stats">
+              <span>{w.atk} ATK</span><span>{w.hit} HIT</span><span>{w.dmg} DMG</span>
+              {w.rules.length > 0 && <span className="jo-weap-rules">{w.rules.join(", ")}</span>}
+            </div>
+            {w.note && <div className="jo-weap-note">{w.note}</div>}
+          </div>
+        ))}
+      </div>
+      {card.abilities.length > 0 && (
+        <div className="jo-ability">{card.abilities.map((a, i) => <p key={i}>{a}</p>)}</div>
+      )}
+    </div>
+  );
+
+  const m = jointOpsData;
+
+  return (
+    <div className="rules-view">
+      <div className="jo-header">
+        <div className="eyebrow">Co-op / Solo</div>
+        <h2 style={{ fontFamily: "var(--display)", fontWeight: 700, fontSize: 28, letterSpacing: ".5px" }}>Joint Ops</h2>
+        <p className="jo-attribution">{m._meta.attribution} <a href={m._meta.source} target="_blank" rel="noopener noreferrer" style={{ color: "var(--teal)" }}>Source ↗</a></p>
+        <p className="jo-cache-date">Cached {m._meta.fetchedDate}</p>
+      </div>
+
+      <div className="rules-accordion">
+        <Section id="core" title="Mission Rules">
+          <div className="rules-steps">
+            {m.coreRules.map((r, i) => (
+              <div key={i} className="rules-step">
+                <div className="rules-step-title">{r.title}</div>
+                <div className="rules-step-pt">{r.text}</div>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section id="behaviours" title="NPO Behaviours">
+          {m.npoBehaviours.map((b) => (
+            <div key={b.name} className="jo-behaviour">
+              <div className={"jo-behaviour-name " + b.name.toLowerCase()}>{b.name}</div>
+              <p className="jo-flavour">"{b.summary}"</p>
+              <p className="rules-step-pt" style={{ marginBottom: 8 }}>{b.order}</p>
+              <div className="jo-action-list">
+                {b.actions.map((a, i) => (
+                  <div key={i} className="jo-action-row">
+                    <span className="jo-action-num">{i + 1}</span>
+                    <span>{a}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </Section>
+
+        <Section id="threat" title="Threat Principle">
+          <p className="rules-step-pt" style={{ marginBottom: 12 }}>{m.threatPrinciple.summary}</p>
+          {[
+            { label: "Activation Priority", items: m.threatPrinciple.activationPriority },
+            { label: "Shoot Action Priority", items: m.threatPrinciple.shootPriority },
+            { label: "Fight Action Priority", items: m.threatPrinciple.fightPriority },
+          ].map(({ label, items }) => (
+            <div key={label} style={{ marginBottom: 12 }}>
+              <div className="rules-head">{label}</div>
+              <div className="jo-action-list" style={{ marginTop: 6 }}>
+                {items.map((item, i) => (
+                  <div key={i} className="jo-action-row">
+                    <span className="jo-action-num">{i + 1}</span>
+                    <span className="rules-step-pt">{item}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          {m.threatPrinciple.repositionDash && (
+            <div className="rules-step" style={{ marginTop: 4 }}>
+              <div className="rules-step-title">Reposition / Dash</div>
+              <div className="rules-step-pt">{m.threatPrinciple.repositionDash}</div>
+            </div>
+          )}
+        </Section>
+
+        <Section id="datacards" title="NPO Datacards">
+          <div className="jo-cards-grid">
+            {m.npoDatacards.map((card, i) => <StatBlock key={i} card={card} />)}
+          </div>
+        </Section>
+
+        {m.missions.map((mis) => (
+          <Section key={mis.number} id={"mission" + mis.number} title={`Mission ${mis.number}: ${mis.name}`} color="var(--amber)">
+            <p className="jo-flavour">"{mis.objective}"</p>
+
+            <div className="rules-head" style={{ marginTop: 10 }}>NPO Setup</div>
+            <p className="rules-step-pt" style={{ marginTop: 4 }}>{mis.npoSetup}</p>
+
+            {mis.specialRules.length > 0 && <>
+              <div className="rules-head" style={{ marginTop: 12 }}>Special Rules</div>
+              <div className="rules-steps" style={{ marginTop: 6 }}>
+                {mis.specialRules.map((r, i) => (
+                  <div key={i} className="rules-step">
+                    <div className="rules-step-title">{r.name}</div>
+                    <div className="rules-step-pt">{r.text}</div>
+                  </div>
+                ))}
+              </div>
+            </>}
+
+            {mis.missionActions.length > 0 && <>
+              <div className="rules-head" style={{ marginTop: 12 }}>Mission Actions</div>
+              {mis.missionActions.map((a, i) => (
+                <div key={i} className="rules-action" style={{ marginTop: 6 }}>
+                  <div className="rules-action-head">
+                    <span className="rules-action-name">{a.name}</span>
+                    <span className="rules-ap">{a.ap}AP</span>
+                  </div>
+                  <div className="rules-action-plus">{a.text}</div>
+                </div>
+              ))}
+            </>}
+
+            <div className="rules-head" style={{ marginTop: 12 }}>Victory Conditions</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+              {mis.victoryConditions.map((vc, i) => (
+                <div key={i} className="rules-step" style={{ borderLeftColor: vc.result.includes("Win") ? "var(--green)" : "var(--red)" }}>
+                  <div className="rules-step-title" style={{ color: vc.result.includes("Win") ? "var(--green)" : "var(--red)" }}>{vc.result}</div>
+                  <div className="rules-step-pt">{vc.condition}</div>
+                </div>
+              ))}
+            </div>
+          </Section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TacOpsViewer({ team }) {
   const [openId, setOpenId] = useState(null);
   const ktId = resolveKtId(team.name, team.killteamId);
@@ -511,9 +740,12 @@ function TacOpsViewer({ team }) {
   }
 
   const archetypes = archetypesMap[ktId] || [];
-  const factionOps = tacopsData.factionSpecific.filter(op => op.killteamId === ktId);
   const universalOps = tacopsData.universal.filter(op => archetypes.includes(op.archetype));
   const toggle = (id) => setOpenId(prev => prev === id ? null : id);
+
+  if (archetypes.length === 0 || universalOps.length === 0) {
+    return <div className="empty"><p>No tac ops available for this team.</p></div>;
+  }
 
   const TacOpCard = ({ op }) => (
     <div className="card-soft tacop-card">
@@ -527,20 +759,17 @@ function TacOpsViewer({ team }) {
     </div>
   );
 
-  const Section = ({ label, ops, universal }) => ops.length === 0 ? null : (
-    <div className="tacop-section">
-      <div className={"tacop-cat" + (universal ? " tacop-cat-universal" : "")}>{label}</div>
-      {ops.map(op => <TacOpCard key={op.id} op={op} />)}
-    </div>
-  );
-
   return (
     <div className="stack">
-      <Section label="Strategy" ops={factionOps.filter(op => op.category === 'Strategy')} />
-      <Section label="Firefight" ops={factionOps.filter(op => op.category === 'Firefight')} />
-      {archetypes.map(arch => (
-        <Section key={arch} label={arch} ops={universalOps.filter(op => op.archetype === arch)} universal />
-      ))}
+      {archetypes.map(arch => {
+        const ops = universalOps.filter(op => op.archetype === arch);
+        return ops.length === 0 ? null : (
+          <div key={arch} className="tacop-section">
+            <div className="tacop-cat tacop-cat-universal">{arch}</div>
+            {ops.map(op => <TacOpCard key={op.id} op={op} />)}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -569,6 +798,7 @@ function TeamEditor({ team, onChange, onBack }) {
           <span className="field-lbl">Starting command points</span>
           <Stepper value={team.cpStart} onChange={(v) => set({ cpStart: v })} min={0} max={20} />
         </div>
+        <TeamRulesLink team={team} />
       </div>
 
       <div className="seg">
@@ -591,7 +821,10 @@ function TeamEditor({ team, onChange, onBack }) {
                 </div>
               </button>
               <button className="icon-btn" onClick={() => {
-                const dup = { ...o, id: uid(), name: o.name ? `${o.name} (copy)` : "Copy", weapons: o.weapons.map((w) => ({ ...w, id: uid() })) };
+                const baseName = (o.name || "Operative").replace(/\s*\(copy\)\s*/gi, "").replace(/\s+\d+$/, "").trim();
+                const sameBase = team.operatives.filter(x => x.name.replace(/\s*\(copy\)\s*/gi, "").replace(/\s+\d+$/, "").trim() === baseName);
+                const dupName = `${baseName} ${sameBase.length + 1}`;
+                const dup = { ...o, id: uid(), name: dupName, weapons: o.weapons.map((w) => ({ ...w, id: uid() })) };
                 set({ operatives: [...team.operatives, dup] });
               }} aria-label="duplicate operative" title="Duplicate">
                 <Copy size={16} />
@@ -877,6 +1110,12 @@ function RulesView() {
           </div>
         </AccordionItem>
 
+        <AccordionItem title="Targeting" isOpen={io("targeting")} onToggle={() => toggle("targeting")}>
+          <div style={{ padding: "4px 0 8px" }}>
+            <img src="/Rules_Targeting.png" alt="Targeting rules" style={{ width: "100%", borderRadius: 3, display: "block" }} />
+          </div>
+        </AccordionItem>
+
         <AccordionItem title="Weapon Rules" isOpen={io("special")} onToggle={() => toggle("special")}>
           {SPECIAL_RULES.map((r) => (
             <div key={r.name} className="rules-special-row">
@@ -1046,7 +1285,7 @@ function CompRules({ teamName }) {
 /* ------------------------------------------------------------------ */
 /* LIBRARY                                                            */
 /* ------------------------------------------------------------------ */
-function LibraryView({ onAdd, onBack }) {
+function LibraryView({ onAdd, onBack, onYourTeams, onRules, onJointOps }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState(null);
   const [added, setAdded] = useState(new Set());
@@ -1065,13 +1304,18 @@ function LibraryView({ onAdd, onBack }) {
 
   return (
     <div className="view">
-      <button className="back" onClick={onBack}><ArrowLeft size={16} /> Your teams</button>
       <div className="view-head">
         <div>
           <div className="eyebrow">Browse</div>
           <h2>All Killteams</h2>
         </div>
         <span className="chip">{filtered.length} / {libraryTeams.length}</span>
+      </div>
+      <div className="teams-cta">
+        <button className="btn btn-lg btn-amber btn-cta on" onClick={onBack}><ScrollText size={20} /> Killteam Library</button>
+        <button className="btn btn-lg btn-amber btn-cta" onClick={onYourTeams || onBack}><Users size={20} /> Your Kill Teams</button>
+        <button className="btn btn-lg btn-amber btn-cta" onClick={onRules}><ScrollText size={20} /> Rules</button>
+        <button className="btn btn-lg btn-amber btn-cta" onClick={onJointOps}><Users size={20} /> Joint Ops</button>
       </div>
 
       <input
@@ -1165,22 +1409,203 @@ function LibraryView({ onAdd, onBack }) {
 /* ------------------------------------------------------------------ */
 /* PLAY                                                               */
 /* ------------------------------------------------------------------ */
-function PlayView({ teams, game, setGame }) {
-  if (!game) return <GameSetup teams={teams} setGame={setGame} />;
-  return <GameBoard teams={teams} game={game} setGame={setGame} />;
+function PlayView({ teams, game, setGame, gameId, setGameId, playerId }) {
+  const myPlayerIndex = gameId && game ? game.sides.findIndex((s) => s.ownerId === playerId) : -1;
+  const isHost = !gameId || (game ? game.hostId === playerId : false);
+  if (gameId && !game) return (
+    <div className="view"><div className="empty"><img src="/firemark.png" className="boot-mark" alt="KT" /><p style={{marginTop:12}}>Connecting to game {gameId}…</p></div></div>
+  );
+  if (gameId && game && myPlayerIndex === -1) return (
+    <ClaimSide game={game} gameId={gameId} playerId={playerId} setGameId={setGameId} setGame={setGame} />
+  );
+  if (gameId && game && game.status === "lobby") return (
+    <LobbyScreen game={game} gameId={gameId} playerId={playerId} isHost={isHost} setGameId={setGameId} setGame={setGame} />
+  );
+  if (!game) return <GameSetup teams={teams} setGame={setGame} gameId={gameId} setGameId={setGameId} playerId={playerId} />;
+  return <GameBoard teams={teams} game={game} setGame={setGame} gameId={gameId} setGameId={setGameId} playerId={playerId} myPlayerIndex={myPlayerIndex} isHost={isHost} />;
 }
 
-function GameSetup({ teams, setGame }) {
+function ClaimSide({ game, gameId, playerId, setGameId, setGame }) {
+  const [claiming, setClaiming] = useState(false);
+  const [err, setErr] = useState("");
+  const allClaimed = game.sides.every((s) => s.ownerId);
+
+  const claim = async (idx) => {
+    if (claiming) return;
+    setClaiming(true);
+    setErr("");
+    try {
+      await fbTransaction(fbRef(db, `games/${gameId}/sides/${idx}/ownerId`), (current) => {
+        if (current !== null && current !== undefined) return;
+        return playerId;
+      });
+    } catch {
+      setErr("Failed to claim side — try again.");
+      setClaiming(false);
+    }
+  };
+
+  return (
+    <div className="view">
+      <div className="view-head">
+        <div>
+          <div className="eyebrow">Online</div>
+          <h2>{allClaimed ? "Spectating" : "Pick your side"}</h2>
+        </div>
+        <button className="btn btn-ghost" onClick={() => { setGameId(null); setGame(null); }}><X size={16} /> Leave</button>
+      </div>
+      <div className="stack">
+        <div className="game-code-banner">
+          <span className="muted-label">Game code</span>
+          <strong className="game-code-text">{gameId}</strong>
+          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(`${window.location.origin}?game=${gameId}`)}>
+            <Copy size={14} /> Copy link
+          </button>
+        </div>
+        {err && <div className="join-error">{err}</div>}
+        {game.sides.map((side, idx) => (
+          <div key={idx} className={"claim-card" + (side.ownerId ? " claimed" : "")}>
+            <div className="claim-card-info">
+              <span className="ally-dot" style={{ background: GROUP_COLORS[(side.group ?? idx) % GROUP_COLORS.length] }} />
+              <div>
+                <div className="claim-card-name">{side.name}</div>
+                <div className="claim-card-team">{side.teamName}</div>
+              </div>
+            </div>
+            {side.ownerId === playerId ? (
+              <span className="chip" style={{background:"var(--teal)",color:"#fff"}}>You</span>
+            ) : side.ownerId ? (
+              <span className="chip">Taken</span>
+            ) : (
+              <button className="btn btn-amber" onClick={() => claim(idx)} disabled={claiming}>
+                Join as {side.name}
+              </button>
+            )}
+          </div>
+        ))}
+        {allClaimed && (
+          <p className="muted-p" style={{textAlign:"center"}}>All sides taken — you're spectating.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
+  const mySideIdx = game.sides.findIndex((s) => s.ownerId === playerId);
+  const mySide = mySideIdx >= 0 ? game.sides[mySideIdx] : null;
+  const [starting, setStarting] = useState(false);
+
+  const patchMySide = (fn) => {
+    if (mySideIdx < 0) return;
+    const updated = fn({ ...game.sides[mySideIdx] });
+    fbUpdate(fbRef(db, `games/${gameId}/sides/${mySideIdx}`), updated);
+  };
+
+  const startBattle = async () => {
+    if (starting) return;
+    setStarting(true);
+    await fbUpdate(fbRef(db, `games/${gameId}`), { status: "active" });
+    await fbPush(fbRef(db, `games/${gameId}/log`), {
+      id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now(),
+    });
+  };
+
+  const removeSide = async (idx) => {
+    const newSides = game.sides.filter((_, i) => i !== idx);
+    const sidesObj = newSides.reduce((acc, s, i) => ({ ...acc, [i]: s }), {});
+    await fbSet(fbRef(db, `games/${gameId}/sides`), sidesObj);
+  };
+
+  const allJoined = game.sides.every((s) => s.ownerId);
+
+  return (
+    <div className="view">
+      <div className="view-head">
+        <div>
+          <div className="eyebrow">Online · Lobby</div>
+          <h2>Waiting for players</h2>
+        </div>
+        <button className="btn btn-ghost" onClick={() => { setGameId(null); setGame(null); }}><X size={16} /> Leave</button>
+      </div>
+      <div className="stack">
+        <div className="game-code-banner">
+          <span className="muted-label">Game code</span>
+          <strong className="game-code-text">{gameId}</strong>
+          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(`${window.location.origin}?game=${gameId}`)}>
+            <Copy size={14} /> Copy link
+          </button>
+        </div>
+
+        <div className="lobby-players">
+          {game.sides.map((side, idx) => (
+            <div key={idx} className={"lobby-player-row" + (side.ownerId ? " joined" : "")}>
+              <span className="ally-dot" style={{ background: GROUP_COLORS[(side.group ?? idx) % GROUP_COLORS.length] }} />
+              <div className="lobby-player-info">
+                <span className="lobby-player-name">{side.name}</span>
+                <span className="lobby-player-team">{side.teamName}</span>
+              </div>
+              <span className={"lobby-status-chip" + (side.ownerId ? (side.ownerId === playerId ? " you" : " joined") : " waiting")}>
+                {side.ownerId === playerId ? "You" : side.ownerId ? "Joined" : "Waiting…"}
+              </span>
+              {isHost && side.ownerId !== playerId && game.sides.length > 2 && (
+                <button className="lobby-kick-btn" onClick={() => removeSide(idx)} title="Remove this slot">
+                  <UserX size={15} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {mySide && (
+          <div className="lobby-tacops-section">
+            <div className="lobby-tacops-head">
+              <Lock size={13} /> Secret Tac Ops
+            </div>
+            <p className="lobby-tacops-note">Only visible to you — pick 1 tac op before the battle starts.</p>
+            <GameTacOps
+              pickOnly
+              side={mySide}
+              onAddTacOp={(op) => patchMySide((s) => ({ ...s, tacOps: [...(s.tacOps || []), op] }))}
+              onRemoveTacOp={(id) => patchMySide((s) => ({ ...s, tacOps: (s.tacOps || []).filter((o) => o.id !== id), scoredTacOps: (s.scoredTacOps || []).filter((x) => x !== id) }))}
+              onScoreTacOp={() => {}}
+            />
+          </div>
+        )}
+
+        {isHost ? (
+          <div className="lobby-start">
+            {!allJoined && <p className="lobby-wait-note">Waiting for all players to join…</p>}
+            <button className="btn btn-amber big" onClick={startBattle} disabled={starting}>
+              <Play size={18} /> {starting ? "Starting…" : "Start Battle"}
+            </button>
+          </div>
+        ) : (
+          <div className="lobby-guest-wait">
+            <div className="lobby-wait-spinner" />
+            <span>Waiting for host to start the battle…</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
+  const [mode, setMode] = useState("solo");
   const [players, setPlayers] = useState([
     { id: uid(), name: "Player 1", teamId: teams[0]?.id || "", group: 0 },
     { id: uid(), name: "Player 2", teamId: teams[1]?.id || teams[0]?.id || "", group: 1 },
   ]);
+  const [joinCode, setJoinCode] = useState("");
+  const [joinError, setJoinError] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const update = (id, patch) => setPlayers((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const addPlayer = () =>
     setPlayers((ps) => (ps.length >= 6 ? ps : [...ps, { id: uid(), name: `Player ${ps.length + 1}`, teamId: teams[0]?.id || "", group: ps.length % GROUP_COLORS.length }]));
   const removePlayer = (id) => setPlayers((ps) => (ps.length <= 2 ? ps : ps.filter((p) => p.id !== id)));
-
   const groupsUsed = new Set(players.map((p) => p.group)).size;
 
   const buildSide = (p) => {
@@ -1197,6 +1622,7 @@ function GameSetup({ teams, setGame }) {
   };
 
   const canStart = players.length >= 2 && players.every((p) => p.teamId);
+
   const start = () => {
     if (!canStart) return;
     setGame({
@@ -1206,22 +1632,104 @@ function GameSetup({ teams, setGame }) {
     });
   };
 
+  const createOnlineGame = async () => {
+    if (!canStart || creating) return;
+    setCreating(true);
+    try {
+      const code = generateGameCode();
+      const sides = players.map((p, i) => {
+        const side = buildSide(p);
+        if (!side) return null;
+        return { ...side, ownerId: i === 0 ? playerId : null };
+      }).filter(Boolean);
+      await fbSet(fbRef(db, `games/${code}`), {
+        tp: 1, phase: "initiative",
+        hostId: playerId,
+        status: "lobby",
+        sides: sides.reduce((acc, s, i) => ({ ...acc, [i]: s }), {}),
+        log: {},
+      });
+      await fbPush(fbRef(db, `games/${code}/log`), {
+        id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now(),
+      });
+      setGame(null);
+      setGameId(code);
+    } catch (e) {
+      console.error(e);
+      setCreating(false);
+    }
+  };
+
+  const handleJoin = async () => {
+    const code = joinCode.trim().toUpperCase();
+    if (!code) { setJoinError("Enter a game code"); return; }
+    setJoining(true);
+    setJoinError("");
+    try {
+      const snapshot = await fbGet(fbRef(db, `games/${code}`));
+      if (!snapshot.exists()) { setJoinError("Game not found — check the code."); setJoining(false); return; }
+      setGameId(code);
+    } catch {
+      setJoinError("Connection error. Try again.");
+    }
+    setJoining(false);
+  };
+
+  const modeToggle = (
+    <div className="seg">
+      <button className={"seg-btn" + (mode === "solo" ? " on" : "")} onClick={() => setMode("solo")}>Solo</button>
+      <button className={"seg-btn" + (mode === "online" ? " on" : "")} onClick={() => setMode("online")}>Online</button>
+    </div>
+  );
+
   if (teams.length === 0) {
     return (
       <div className="view">
-        <div className="empty">
-          <Crosshair size={28} />
-          <p>Build at least one kill team first, then come back to start a game.</p>
-        </div>
+        {modeToggle}
+        {mode === "online" ? (
+          <>
+            <div className="view-head"><div><div className="eyebrow">Online</div><h2>Join a game</h2></div></div>
+            <div className="join-section">
+              <div className="join-row">
+                <input className="inp join-code-input" value={joinCode}
+                  onChange={(e) => { setJoinCode(e.target.value.toUpperCase()); setJoinError(""); }}
+                  placeholder="Game code" maxLength={8} onKeyDown={(e) => e.key === "Enter" && handleJoin()} />
+                <button className="btn btn-amber" onClick={handleJoin} disabled={joining || !joinCode.trim()}>
+                  {joining ? "…" : "Join"}
+                </button>
+              </div>
+              {joinError && <div className="join-error">{joinError}</div>}
+            </div>
+          </>
+        ) : (
+          <div className="empty"><Crosshair size={28} /><p>Build at least one kill team first, then come back to start a game.</p></div>
+        )}
       </div>
     );
   }
 
   return (
     <div className="view">
+      {modeToggle}
+
+      {mode === "online" && (
+        <div className="join-section">
+          <div className="join-row">
+            <input className="inp join-code-input" value={joinCode}
+              onChange={(e) => { setJoinCode(e.target.value.toUpperCase()); setJoinError(""); }}
+              placeholder="Enter code to join…" maxLength={8} onKeyDown={(e) => e.key === "Enter" && handleJoin()} />
+            <button className="btn btn-ghost" onClick={handleJoin} disabled={joining || !joinCode.trim()}>
+              {joining ? "…" : "Join game"}
+            </button>
+          </div>
+          {joinError && <div className="join-error">{joinError}</div>}
+          <div className="join-divider"><span>or create a new game below</span></div>
+        </div>
+      )}
+
       <div className="view-head">
         <div>
-          <div className="eyebrow">Deploy</div>
+          <div className="eyebrow">{mode === "online" ? "Online" : "Deploy"}</div>
           <h2>Start a battle</h2>
         </div>
         <span className="chip">{players.length} players</span>
@@ -1257,25 +1765,69 @@ function GameSetup({ teams, setGame }) {
         )}
 
         <div className="setup-hint">
-          {groupsUsed === 1
-            ? "Everyone's on the same side — change the colours to split into 1v1, 2v2, 1v1v1…"
-            : `${groupsUsed} sides in play. Same colour = allies.`}
+          {mode === "online"
+            ? "You'll control the first player slot. Others join with the code after you create the game."
+            : groupsUsed === 1
+              ? "Everyone's on the same side — change the colours to split into 1v1, 2v2, 1v1v1…"
+              : `${groupsUsed} sides in play. Same colour = allies.`}
         </div>
 
-        <button className="btn btn-amber big" onClick={start} disabled={!canStart}><Play size={18} /> Begin battle</button>
+        {mode === "solo" ? (
+          <button className="btn btn-amber big" onClick={start} disabled={!canStart}><Play size={18} /> Begin battle</button>
+        ) : (
+          <button className="btn btn-amber big" onClick={createOnlineGame} disabled={!canStart || creating}>
+            <Play size={18} /> {creating ? "Creating…" : "Create Online Game"}
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-function GameBoard({ teams, game, setGame }) {
+function awardCaptureVps(sides) {
+  const counts = sides.map(s => (s.capturePoints || []).filter(Boolean).length);
+  const max = Math.max(...counts);
+  const uniqueLeader = max > 0 && counts.filter(c => c === max).length === 1;
+  return sides.map((s, i) => {
+    const pts = counts[i];
+    const bonus = (uniqueLeader && pts === max) ? 1 : 0;
+    return (pts > 0 || bonus > 0) ? { ...s, vp: s.vp + pts + bonus } : s;
+  });
+}
+
+function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayerIndex, isHost }) {
   const [active, setActive] = useState(0);
   const [showRules, setShowRules] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [aplBonuses, setAplBonuses] = useState({});
-  const log = (text) => setGame((g) => ({ ...g, log: [{ id: uid(), tp: g.tp, phase: g.phase, text, ts: Date.now() }, ...g.log] }));
+  const [perPlayerDice, setPerPlayerDice] = useState(() => game.sides.map(() => ({ open: false, count: 4, type: 6, results: [] })));
+  const updateDice = (patch) => {
+    setPerPlayerDice(prev => prev.map((d, i) => i === active ? { ...d, ...patch } : d));
+    if (patch.results) {
+      const d = perPlayerDice[active] || { count: 4, type: 6 };
+      const rs = patch.results;
+      const summary = d.type === 6
+        ? `${rs.filter(r => r === 6).length} crit · ${rs.filter(r => r === 1).length} fail`
+        : `Total: ${rs.reduce((a, b) => a + b, 0)}`;
+      log(`${game.sides[active].name} rolled ${rs.length}D${d.type}: ${rs.join(", ")} — ${summary}`);
+    }
+  };
+  const log = (text) => {
+    const entry = { id: uid(), tp: game.tp, phase: game.phase, text, ts: Date.now() };
+    if (gameId) {
+      fbPush(fbRef(db, `games/${gameId}/log`), entry);
+    } else {
+      setGame((g) => ({ ...g, log: [entry, ...g.log] }));
+    }
+  };
 
-  const patchSide = (i, fn) => setGame((g) => ({ ...g, sides: g.sides.map((s, j) => (j === i ? fn(s) : s)) }));
+  const patchSide = (i, fn) => {
+    if (gameId) {
+      fbUpdate(fbRef(db, `games/${gameId}/sides/${i}`), fn(game.sides[i]));
+    } else {
+      setGame((g) => ({ ...g, sides: g.sides.map((s, j) => (j === i ? fn(s) : s)) }));
+    }
+  };
 
   useEffect(() => { setAplBonuses({}); }, [game.tp]);
 
@@ -1288,32 +1840,66 @@ function GameBoard({ teams, game, setGame }) {
     });
   };
 
-  const gameOver = game.tp >= 4 && game.phase === "firefight";
+  const gameOver = game.phase === "completed";
 
   const advancePhase = () => {
     if (gameOver) return;
-    setGame((g) => {
-      if (g.phase === "initiative") return { ...g, phase: "strategy" };
-      if (g.phase === "strategy") return { ...g, phase: "firefight" };
-      if (g.tp >= 4) return g;
-      return {
-        ...g, tp: g.tp + 1, phase: "strategy",
-        sides: g.sides.map((s) => ({ ...s, usedPloys: [], activePloys: [], ops: s.ops.map((o) => ({ ...o, activated: false })) })),
-        log: [{ id: uid(), tp: g.tp + 1, phase: "strategy", text: `— Turning Point ${g.tp + 1} —`, ts: Date.now() }, ...g.log],
-      };
-    });
+    if (gameId) {
+      if (game.phase === "initiative") {
+        fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy" });
+      } else if (game.phase === "strategy") {
+        fbUpdate(fbRef(db, `games/${gameId}`), { phase: "firefight" });
+      } else if (game.tp >= 4) {
+        // End of TP4 firefight → complete the battle
+        const finalSides = awardCaptureVps(game.sides);
+        const updates = { phase: "completed" };
+        finalSides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
+        fbUpdate(fbRef(db, `games/${gameId}`), updates);
+      } else {
+        const newTp = game.tp + 1;
+        const sided = awardCaptureVps(game.sides);
+        const newSides = sided.map((s) => ({ ...s, usedPloys: [], activePloys: [], ops: s.ops.map((o) => ({ ...o, activated: false, usedActions: [], usedAbilities: [] })) }));
+        const updates = { tp: newTp, phase: "strategy" };
+        newSides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
+        fbUpdate(fbRef(db, `games/${gameId}`), updates);
+        fbPush(fbRef(db, `games/${gameId}/log`), { id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() });
+      }
+    } else {
+      setGame((g) => {
+        if (g.phase === "initiative") return { ...g, phase: "strategy" };
+        if (g.phase === "strategy") return { ...g, phase: "firefight" };
+        if (g.tp >= 4) {
+          // End of TP4 firefight → complete the battle
+          return { ...g, phase: "completed", sides: awardCaptureVps(g.sides) };
+        }
+        const newTp = g.tp + 1;
+        const sided = awardCaptureVps(g.sides);
+        return {
+          ...g, tp: newTp, phase: "strategy",
+          sides: sided.map((s) => ({ ...s, usedPloys: [], activePloys: [], ops: s.ops.map((o) => ({ ...o, activated: false, usedActions: [], usedAbilities: [] })) })),
+          log: [{ id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() }, ...g.log],
+        };
+      });
+    }
   };
 
   const retreatPhase = () => {
-    setGame((g) => {
-      if (g.phase === "initiative") return g;
-      if (g.phase === "firefight") return { ...g, phase: "strategy" };
-      if (g.tp <= 1) return { ...g, phase: "initiative" };
-      return { ...g, tp: g.tp - 1, phase: "firefight" };
-    });
+    if (gameId) {
+      if (game.phase === "initiative") return;
+      if (game.phase === "firefight") fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy" });
+      else if (game.tp <= 1) fbUpdate(fbRef(db, `games/${gameId}`), { phase: "initiative" });
+      else fbUpdate(fbRef(db, `games/${gameId}`), { tp: game.tp - 1, phase: "firefight" });
+    } else {
+      setGame((g) => {
+        if (g.phase === "initiative") return g;
+        if (g.phase === "firefight") return { ...g, phase: "strategy" };
+        if (g.tp <= 1) return { ...g, phase: "initiative" };
+        return { ...g, tp: g.tp - 1, phase: "firefight" };
+      });
+    }
   };
 
-  const canRetreat = !(game.phase === "initiative");
+  const canRetreat = !(game.phase === "initiative") && !gameOver;
 
   return (
     <div className="board">
@@ -1338,13 +1924,15 @@ function GameBoard({ teams, game, setGame }) {
               <button className="phase-pill" onClick={advancePhase} disabled={gameOver}>
                 <span className={"phase-dot " + game.phase} />
                 <span className="phase-name">
-                  {game.phase === "initiative" ? "Initiative" : game.phase === "strategy" ? "Strategy" : "Firefight"}
+                  {game.phase === "completed" ? "Battle Over" : game.phase === "initiative" ? "Initiative" : game.phase === "strategy" ? "Strategy" : "Firefight"}
                 </span>
                 {gameOver
-                  ? <span className="phase-next phase-end">Battle over</span>
+                  ? <span className="phase-next phase-end">Final scores tallied</span>
                   : game.phase === "initiative"
                     ? <span className="phase-next phase-initiative-tip">begin Strategy T1 <ChevronRight size={18} /></span>
-                    : <span className="phase-next">tap to advance <ChevronRight size={18} /></span>}
+                    : game.phase === "firefight" && game.tp >= 4
+                      ? <span className="phase-next phase-end">End Battle <ChevronRight size={18} /></span>
+                      : <span className="phase-next">tap to advance <ChevronRight size={18} /></span>}
               </button>
               <button className="phase-side-btn" onClick={() => setConfirmEnd(true)} aria-label="end game">
                 <RotateCcw size={32} />
@@ -1354,9 +1942,18 @@ function GameBoard({ teams, game, setGame }) {
         </div>
       </header>
 
+      {gameId && (
+        <div className="mp-banner">
+          <span className="mp-code">{gameId}</span>
+          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(`${window.location.origin}?game=${gameId}`)}>
+            <Copy size={13} /> Copy link
+          </button>
+        </div>
+      )}
+
       <div className="side-switch">
         {game.sides.map((s, i) => {
-          const totalVp = s.vp + (s.normalKills || 0) + Math.floor((s.smallKills || 0) / 2) + (s.capturePoints || []).filter(Boolean).length;
+          const totalVp = s.vp + (s.normalKills || 0) + Math.floor((s.smallKills || 0) / 2);
           return (
             <button key={i} className={"side-tab" + (!showRules && active === i ? " on" : "")} onClick={() => { setShowRules(false); setActive(i); }}
               style={{
@@ -1375,6 +1972,9 @@ function GameBoard({ teams, game, setGame }) {
 
       {showRules && <RulesView />}
       {!showRules && <SidePanel
+        key={active}
+        readOnly={gameId !== null && !isHost && myPlayerIndex !== active}
+        ownsSide={!gameId || game.sides[active]?.ownerId === playerId}
         side={game.sides[active]}
         onCp={(v) => patchSide(active, (s) => ({ ...s, cp: Math.max(0, v) }))}
         onVp={(v) => patchSide(active, (s) => ({ ...s, vp: Math.max(0, v) }))}
@@ -1405,17 +2005,20 @@ function GameBoard({ teams, game, setGame }) {
         phase={game.phase}
         showRules={showRules}
         onToggleRules={() => setShowRules((v) => !v)}
+        onNotes={(v) => patchSide(active, (s) => ({ ...s, notes: v }))}
         log={log}
+        logEntries={game.log}
+        onClearLog={() => { if (gameId) fbSet(fbRef(db, `games/${gameId}/log`), {}); else setGame((g) => ({ ...g, log: [] })); }}
+        diceState={perPlayerDice[active] || { open: false, count: 4, type: 6, results: [] }}
+        onDiceState={updateDice}
       />}
-
-      <GameLog entries={game.log} onClear={() => setGame((g) => ({ ...g, log: [] }))} />
 
       {confirmEnd && (
         <Modal title="End this battle?" onClose={() => setConfirmEnd(false)}>
           <p className="muted-p">This clears the current game state. Your saved teams aren't affected.</p>
           <div className="modal-actions">
             <button className="btn btn-ghost" onClick={() => setConfirmEnd(false)}>Keep playing</button>
-            <button className="btn btn-danger" onClick={() => setGame(null)}>End battle</button>
+            <button className="btn btn-danger" onClick={() => { if (gameId) setGameId(null); setGame(null); }}>End battle</button>
           </div>
         </Modal>
       )}
@@ -1423,29 +2026,27 @@ function GameBoard({ teams, game, setGame }) {
   );
 }
 
-function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp }) {
+function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp, pickOnly = false }) {
   const [picking, setPicking] = useState(false);
   const [openDesc, setOpenDesc] = useState(null);
   const ktId = resolveKtId(side.teamName || '', side.killteamId);
   const selected = side.tacOps || [];
   const scored = side.scoredTacOps || [];
   const archetypes = archetypesMap[ktId] || [];
-  const factionOps = ktId ? tacopsData.factionSpecific.filter(op => op.killteamId === ktId) : [];
   const universalOps = tacopsData.universal.filter(op => archetypes.includes(op.archetype));
   const selectedIds = new Set(selected.map(o => o.id));
-  const availFaction = factionOps.filter(op => !selectedIds.has(op.id));
-  const availUniversal = universalOps.filter(op => !selectedIds.has(op.id));
-  const canAdd = selected.length < 3;
+  const availOps = universalOps.filter(op => !selectedIds.has(op.id));
+  const canAdd = selected.length < 1;
 
   const handlePick = (op) => {
     onAddTacOp(op);
-    if (selected.length >= 2) setPicking(false);
+    setPicking(false);
   };
 
   return (
     <div className="game-tacops">
       <div className="game-tacops-head">
-        <span className="game-tacops-label">Tac Ops <span className="game-tacops-count">{selected.length}/3</span></span>
+        <span className="game-tacops-label">Tac Op <span className="game-tacops-count">{selected.length}/1</span></span>
         {canAdd && (
           <button className={"game-tacops-add-btn" + (picking ? " active" : "")} onClick={() => setPicking(p => !p)}>
             {picking ? <X size={14} /> : <Plus size={14} />}
@@ -1454,18 +2055,20 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp }) {
       </div>
 
       {selected.length === 0 && !picking && (
-        <div className="game-tacops-empty">Tap + to select up to 3 tac ops for this game</div>
+        <div className="game-tacops-empty">Tap + to select your tac op for this game</div>
       )}
 
       {selected.map(op => {
-        const isScored = scored.includes(op.id);
+        const isScored = !pickOnly && scored.includes(op.id);
         const isOpen = openDesc === op.id;
         return (
           <div key={op.id} className={"game-tacop-row" + (isScored ? " scored" : "")}>
             <div className="game-tacop-main">
-              <button className="game-tacop-score" onClick={() => onScoreTacOp(op.id)} title={isScored ? "Mark unscored" : "Mark scored"}>
-                {isScored ? <CheckSquare size={16} /> : <Square size={16} />}
-              </button>
+              {!pickOnly && (
+                <button className="game-tacop-score" onClick={() => onScoreTacOp(op.id)} title={isScored ? "Mark unscored" : "Mark scored"}>
+                  {isScored ? <CheckSquare size={16} /> : <Square size={16} />}
+                </button>
+              )}
               <button className="game-tacop-name" onClick={() => setOpenDesc(isOpen ? null : op.id)}>
                 {op.name}
                 <ChevronRight size={12} className={"tacop-chevron" + (isOpen ? " open" : "")} />
@@ -1483,23 +2086,18 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp }) {
 
       {picking && (
         <div className="game-tacops-picker">
-          {availFaction.length > 0 && (
-            <>
-              <div className="game-tacops-pick-head">Faction</div>
-              {availFaction.map(op => (
-                <button key={op.id} className="game-tacops-pick-item" onClick={() => handlePick(op)}>{op.name}</button>
-              ))}
-            </>
-          )}
-          {availUniversal.length > 0 && (
-            <>
-              <div className="game-tacops-pick-head universal">Universal</div>
-              {availUniversal.map(op => (
-                <button key={op.id} className="game-tacops-pick-item" onClick={() => handlePick(op)}>{op.name}</button>
-              ))}
-            </>
-          )}
-          {availFaction.length === 0 && availUniversal.length === 0 && (
+          {archetypes.map(arch => {
+            const archOps = availOps.filter(op => op.archetype === arch);
+            return archOps.length === 0 ? null : (
+              <React.Fragment key={arch}>
+                <div className="game-tacops-pick-head universal">{arch}</div>
+                {archOps.map(op => (
+                  <button key={op.id} className="game-tacops-pick-item" onClick={() => handlePick(op)}>{op.name}</button>
+                ))}
+              </React.Fragment>
+            );
+          })}
+          {availOps.length === 0 && (
             <div className="game-tacops-empty">No more available tac ops</div>
           )}
         </div>
@@ -1508,17 +2106,30 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp }) {
   );
 }
 
-function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, aplBonuses, onAplBonus, enemyOps, tp, phase, showRules, onToggleRules, log }) {
+function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, aplBonuses, onAplBonus, enemyOps, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, readOnly = false, ownsSide = true }) {
+  const [sideNotesOpen, setSideNotesOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [pinnedOpId, setPinnedOpId] = useState(null);
+  const [stratOpen, setStratOpen] = useState(false);
+  const [ffOpen, setFfOpen] = useState(false);
+  const diceOpen = diceState.open;
+  const diceCount = diceState.count;
+  const diceType = diceState.type;
+  const diceResults = diceState.results;
 
   const normalKills = side.normalKills || 0;
   const smallKills = side.smallKills || 0;
   const capturePoints = side.capturePoints || [false, false, false];
   const killVp = normalKills + Math.floor(smallKills / 2);
-  const captureVp = capturePoints.filter(Boolean).length;
-  const totalVp = side.vp + killVp + captureVp;
+  const totalVp = side.vp + killVp;
 
   return (
-    <div className="panel">
+    <div className={"panel" + (readOnly ? " panel-readonly" : "")}>
+      {readOnly && (
+        <div className="readonly-banner">
+          <Eye size={14} /> Viewing {side.name}'s side
+        </div>
+      )}
       <div className="side-head">
         <span className="ally-dot lg" style={{ background: GROUP_COLORS[(side.group ?? 0) % GROUP_COLORS.length] }} />
         <div className="side-head-text">
@@ -1592,19 +2203,96 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
               </button>
             ))}
           </div>
-          {captureVp > 0 && <div className="capture-vp">+{captureVp} VP</div>}
         </div>
 
         <div className="res-block amber">
           <div className="res-lbl"><Flag size={18} /> Victory Points</div>
-          <div className="vp-total">{totalVp}</div>
+          <div className="vp-adjust-row">
+            <button className="vp-adj-btn" onClick={() => onVp(Math.max(0, side.vp - 1))} disabled={side.vp <= 0}><Minus size={14} /></button>
+            <div className="vp-total">{totalVp}</div>
+            <button className="vp-adj-btn" onClick={() => onVp(side.vp + 1)}><Plus size={14} /></button>
+          </div>
         </div>
 
         <button className={"res-block rules-inline-btn" + (showRules ? " on" : "")} onClick={onToggleRules}>
           <ScrollText size={26} />
           <span>Rules</span>
         </button>
+        <button className={"res-block rules-inline-btn" + (sideNotesOpen ? " on" : "")} onClick={() => setSideNotesOpen(v => !v)}>
+          <Pencil size={26} />
+          <span>Notes</span>
+        </button>
+        <button className={"res-block rules-inline-btn" + (diceOpen ? " on" : "")} onClick={() => onDiceState({ open: !diceOpen })}>
+          <Dice6 size={26} />
+          <span>Dice</span>
+        </button>
+        <button className={"res-block rules-inline-btn" + (logOpen ? " on" : "")} onClick={() => setLogOpen(v => !v)}>
+          <ClipboardList size={26} />
+          <span>Log{logEntries && logEntries.length > 0 ? ` (${logEntries.length})` : ""}</span>
+        </button>
       </div>
+      {sideNotesOpen && (
+        <textarea
+          className="side-notes-input"
+          placeholder={`Notes for ${side.name}…`}
+          value={side.notes || ""}
+          onChange={(e) => onNotes && onNotes(e.target.value)}
+        />
+      )}
+
+      {diceOpen && (
+        <div className="dice-panel">
+          <div className="dice-controls">
+            <button className="dice-count-btn" onClick={() => onDiceState({ count: Math.max(1, diceCount - 1) })}>−</button>
+            <span className="dice-count-val">{diceCount}</span>
+            <button className="dice-count-btn" onClick={() => onDiceState({ count: Math.min(12, diceCount + 1) })}>+</button>
+            <button className={"dice-type-btn" + (diceType === 3 ? " on" : "")} onClick={() => onDiceState({ type: 3 })}>D3</button>
+            <button className={"dice-type-btn" + (diceType === 6 ? " on" : "")} onClick={() => onDiceState({ type: 6 })}>D6</button>
+            <button className="dice-roll-btn" onClick={() => {
+              const rolls = Array.from({ length: diceCount }, () => Math.ceil(Math.random() * diceType));
+              onDiceState({ results: rolls });
+            }}>Roll</button>
+          </div>
+          {diceResults.length > 0 && (
+            <div className="dice-output">
+              <div className="dice-results">
+                {diceResults.map((r, i) => {
+                  let cls = "die-face ";
+                  if (diceType === 6) cls += r === 6 ? "d6-crit" : r === 1 ? "d6-fail" : "d6-normal";
+                  else cls += r === 3 ? "d3-crit" : r === 1 ? "d3-low" : "d3-normal";
+                  return <span key={i} className={cls}>{r}</span>;
+                })}
+              </div>
+              <div className="dice-summary">
+                {diceType === 6
+                  ? `${diceResults.filter(r => r === 6).length} crit${diceResults.filter(r => r === 6).length !== 1 ? "s" : ""} · ${diceResults.filter(r => r === 1).length} fail${diceResults.filter(r => r === 1).length !== 1 ? "s" : ""}`
+                  : `Total: ${diceResults.reduce((a, b) => a + b, 0)}`
+                }
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {logOpen && (
+        <div className="log-inline-panel">
+          <div className="log-inline-actions">
+            <span className="log-inline-title">Battle Log <span className="log-count">{(logEntries || []).length}</span></span>
+            {(logEntries || []).length > 0 && <button className="link-btn" onClick={onClearLog}>Clear</button>}
+          </div>
+          <div className="log-body">
+            {(logEntries || []).length === 0
+              ? <div className="log-empty">Nothing logged yet.</div>
+              : (logEntries || []).map((e) => (
+                <div key={e.id} className="log-line">
+                  <span className="log-tp">T{e.tp}</span>
+                  <span className="log-text">{e.text}</span>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      )}
 
       {side.ploys.length > 0 && (() => {
         const stratPloys = side.ploys.filter((p) => p.type === "strategy");
@@ -1626,55 +2314,117 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
           );
         };
         return (
-          <>
-            <div className="ploy-list">
-              {stratPloys.length > 0 && <>
-                <div className="ploy-section-head strategy">Strategic Ploys</div>
-                {stratPloys.map((p) => <PloyRow key={p.id} p={p} locked={false} />)}
-              </>}
-              {ffPloys.length > 0 && <>
-                <div className="ploy-section-head firefight">Firefight Ploys</div>
-                {ffPloys.map((p) => <PloyRow key={p.id} p={p} locked={isStrategy} />)}
-              </>}
-            </div>
-
-            {side.equipment.length > 0 && (
-              <div className="ploy-equip-row">
-                <div className="ploy-section-head equip-head"><Package size={12} /> Equipment</div>
-                <div className="equip-inline">
-                  {side.equipment.map((e) => (
-                    <div key={e.id} className="equip-item"><b>{e.name}</b>{e.text && <span>{highlightMods(e.text)}</span>}</div>
-                  ))}
-                </div>
+          <div className="ploy-bars">
+            {stratPloys.length > 0 && (
+              <div className="ploy-bar-section">
+                <button className="ploy-bar-toggle strategy" onClick={() => setStratOpen(v => !v)}>
+                  <span>Strategic Ploys</span>
+                  <span className="ploy-bar-meta">
+                    {activePloys.filter(id => stratPloys.some(p => p.id === id)).length > 0 &&
+                      <span className="ploy-bar-active-count">{activePloys.filter(id => stratPloys.some(p => p.id === id)).length} active</span>}
+                    <ChevronRight size={14} className={"ploy-bar-chevron" + (stratOpen ? " open" : "")} />
+                  </span>
+                </button>
+                {stratOpen && (
+                  <div className="ploy-bar-body">
+                    {stratPloys.map((p) => <PloyRow key={p.id} p={p} locked={false} />)}
+                  </div>
+                )}
               </div>
             )}
-          </>
+            {ffPloys.length > 0 && (
+              <div className="ploy-bar-section">
+                <button className="ploy-bar-toggle firefight" onClick={() => setFfOpen(v => !v)}>
+                  <span>Firefight Ploys</span>
+                  <span className="ploy-bar-meta">
+                    {activePloys.filter(id => ffPloys.some(p => p.id === id)).length > 0 &&
+                      <span className="ploy-bar-active-count">{activePloys.filter(id => ffPloys.some(p => p.id === id)).length} active</span>}
+                    <ChevronRight size={14} className={"ploy-bar-chevron" + (ffOpen ? " open" : "")} />
+                  </span>
+                </button>
+                {ffOpen && (
+                  <div className="ploy-bar-body">
+                    {ffPloys.map((p) => <PloyRow key={p.id} p={p} locked={isStrategy} />)}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         );
       })()}
 
-      <GameTacOps side={side} onAddTacOp={onAddTacOp} onRemoveTacOp={onRemoveTacOp} onScoreTacOp={onScoreTacOp} />
+      <div className="side-columns">
+        <div className="side-col-ops">
+          <div className="op-quicknav">
+            {side.ops.map((o) => {
+              const st = o.status || (o.activated ? "activated" : "ready");
+              const dead = o.cur <= 0 || st === "unalived";
+              const pinned = pinnedOpId === o.id;
+              // Compute short label: last 2 words of base + number if siblings exist
+              const numMatch = o.name.match(/^(.*?)\s+(\d+)$/);
+              const base = numMatch ? numMatch[1] : o.name;
+              const trailingNum = numMatch ? numMatch[2] : null;
+              const shortBase = base.split(" ").slice(-2).join(" ");
+              const siblings = side.ops.filter(x => x.name.replace(/\s+\d+$/, "") === base);
+              const label = siblings.length > 1
+                ? `${shortBase} ${trailingNum || "1"}`
+                : shortBase;
+              return (
+                <button
+                  key={o.id}
+                  className={"op-qn-btn" + (dead ? " dead" : st === "activated" ? " activated" : "") + (pinned ? " pinned" : "")}
+                  onClick={() => setPinnedOpId(pinned ? null : o.id)}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="op-grid">
+            {[
+              ...side.ops.filter(o => o.id === pinnedOpId),
+              ...side.ops.filter(o => o.id !== pinnedOpId),
+            ].map((o) => {
+              const activatedOp = side.ops.find((x) => {
+                const xStatus = x.status || (x.activated ? "activated" : "ready");
+                const xDown = x.cur <= 0 || xStatus === "unalived";
+                return x.id !== o.id && xStatus === "activated" && !xDown;
+              });
+              return (
+                <div key={o.id} style={o.id === pinnedOpId ? { outline: "2px solid var(--amber)", borderRadius: 3 } : {}}>
+                  <OperativeCard op={o}
+                    cp={side.cp}
+                    onCp={onCp}
+                    tp={tp}
+                    aplBonus={aplBonuses[o.id] || 0}
+                    friendlyOps={side.ops.filter(x => x.id !== o.id)}
+                    enemyOps={enemyOps}
+                    onAplBonus={onAplBonus}
+                    activatedOpName={activatedOp ? activatedOp.name : null}
+                    onChange={(patch) => onOp(o.id, patch)}
+                    onLog={(t) => log(`${side.name} · ${o.name}: ${t}`)} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-      <div className="op-grid">
-        {side.ops.map((o) => {
-          const activatedOp = side.ops.find((x) => {
-            const xStatus = x.status || (x.activated ? "activated" : "ready");
-            const xDown = x.cur <= 0 || xStatus === "unalived";
-            return x.id !== o.id && xStatus === "activated" && !xDown;
-          });
-          return (
-            <OperativeCard key={o.id} op={o}
-              cp={side.cp}
-              onCp={onCp}
-              tp={tp}
-              aplBonus={aplBonuses[o.id] || 0}
-              friendlyOps={side.ops.filter(x => x.id !== o.id)}
-              enemyOps={enemyOps}
-              onAplBonus={onAplBonus}
-              activatedOpName={activatedOp ? activatedOp.name : null}
-              onChange={(patch) => onOp(o.id, patch)}
-              onLog={(t) => log(`${side.name} · ${o.name}: ${t}`)} />
-          );
-        })}
+        <div className="side-col-menus">
+          {side.equipment.length > 0 && (
+            <div className="ploy-equip-row">
+              <div className="ploy-section-head equip-head"><Package size={12} /> Equipment</div>
+              <div className="equip-inline">
+                {side.equipment.map((e) => (
+                  <div key={e.id} className="equip-item"><b>{e.name}</b>{e.text && <span>{highlightMods(e.text)}</span>}</div>
+                ))}
+              </div>
+            </div>
+          )}
+          {ownsSide
+            ? <GameTacOps side={side} onAddTacOp={onAddTacOp} onRemoveTacOp={onRemoveTacOp} onScoreTacOp={onScoreTacOp} />
+            : <div className="tacops-hidden"><Lock size={13} /> Tac ops are hidden</div>
+          }
+        </div>
       </div>
     </div>
   );
@@ -1686,24 +2436,30 @@ const APL_DEBUFF_RX = /subtract 1 from (its|that operative's) APL stat/i;
 function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, aplBonus, friendlyOps, enemyOps, onAplBonus }) {
   const [activationError, setActivationError] = useState(false);
   const [openAbilities, setOpenAbilities] = useState(new Set());
-  const [usedAbilities, setUsedAbilities] = useState(new Set());
-  const [usedActions, setUsedActions] = useState(new Set());
   const [abilityGrants, setAbilityGrants] = useState({});
+  const [notesOpen, setNotesOpen] = useState(false);
 
-  useEffect(() => { setUsedAbilities(new Set()); setUsedActions(new Set()); setAbilityGrants({}); }, [tp]);
+  useEffect(() => { setAbilityGrants({}); }, [tp]);
+
+  const usedActionsArr = op.usedActions || [];
+  const usedAbilitiesArr = op.usedAbilities || [];
 
   const toggleAbilityUse = (e, i) => {
     e.stopPropagation();
-    const isUsed = usedAbilities.has(i);
-    setUsedAbilities(prev => { const n = new Set(prev); isUsed ? n.delete(i) : n.add(i); return n; });
+    const isUsed = usedAbilitiesArr.includes(i);
+    const next = isUsed ? usedAbilitiesArr.filter(x => x !== i) : [...usedAbilitiesArr, i];
+    onChange({ usedAbilities: next });
     if (onCp) onCp(isUsed ? cp + 1 : Math.max(0, cp - 1));
   };
 
   const toggleAction = (name) => {
-    setUsedActions(prev => { const n = new Set(prev); n.has(name) ? n.delete(name) : n.add(name); return n; });
+    const next = usedActionsArr.includes(name)
+      ? usedActionsArr.filter(a => a !== name)
+      : [...usedActionsArr, name];
+    onChange({ usedActions: next });
   };
 
-  const displayApl = Math.max(0, (op.apl || 0) + (aplBonus || 0) - usedAbilities.size - usedActions.size);
+  const displayApl = Math.max(0, (op.apl || 0) + (aplBonus || 0) - usedAbilitiesArr.length - usedActionsArr.length);
 
   const wounds = op.wounds || 1;
   const half = Math.ceil(wounds / 2);
@@ -1781,16 +2537,54 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
           <div className="activation-error">{activatedOpName} is already activated — deselect them first.</div>
         )}
         <div className="op-stats">
-          <span><Zap size={24} className="stat-icon" /><span className={"stat-val" + (displayApl < (op.apl || 0) ? " stat-depleted" : "")}>{displayApl}</span><span className="stat-lbl">APL</span></span>
+          <span style={{display:"flex",alignItems:"center",gap:2}}>
+            <Zap size={24} className="stat-icon" />
+            <button className="apl-adj-btn" onClick={() => onChange({ apl: Math.max(0, op.apl - 1) })} aria-label="decrease APL"><Minus size={11} /></button>
+            <span className={"stat-val" + (displayApl < (op.apl || 0) ? " stat-depleted" : "")}>{displayApl}</span>
+            <button className="apl-adj-btn" onClick={() => onChange({ apl: op.apl + 1 })} aria-label="increase APL"><Plus size={11} /></button>
+            <span className="stat-lbl">APL</span>
+          </span>
           <span><Footprints size={24} className="stat-icon" /><span className="stat-val">{op.move}"{injured ? <em className="pen">−2</em> : ""}</span><span className="stat-lbl">Move</span></span>
           <span><Shield size={24} className="stat-icon" /><span className="stat-val">{op.save}+</span><span className="stat-lbl">Save</span></span>
+        </div>
+        <div className="vantage-group">
+          <div className="vantage-btns">
+            {[1, 2].map(v => (
+              <button
+                key={v}
+                className={"vantage-btn" + ((op.vantage || 0) === v ? " on" : "")}
+                onClick={() => onChange({ vantage: (op.vantage || 0) === v ? 0 : v })}
+              >
+                {(op.vantage || 0) === v ? <CheckSquare size={11} /> : <Square size={11} />}
+                <span
+                  className="vantage-kw"
+                  onClick={e => {
+                    e.stopPropagation();
+                    if (_setRuleTooltip) _setRuleTooltip({ name: 'Vantage', text: RULE_GLOSSARY['vantage'], rect: e.currentTarget.getBoundingClientRect() });
+                  }}
+                >Vantage</span>
+                {" "}{v}
+              </button>
+            ))}
+          </div>
+          {(op.vantage > 0) && (
+            <span
+              className="weap-rule-tag weap-rule-tag--tip"
+              onClick={e => {
+                e.stopPropagation();
+                if (_setRuleTooltip) _setRuleTooltip({ name: `Accurate ${op.vantage}`, text: RULE_GLOSSARY['accurate'], rect: e.currentTarget.getBoundingClientRect() });
+              }}
+            >
+              Accurate {op.vantage}
+            </span>
+          )}
         </div>
       </div>
 
       <div className="op-content">
         <div className="action-btns">
           {["Move", "Dash", "Reposition", "Shoot", "Fight"].map(a => (
-            <button key={a} className={"action-btn" + (usedActions.has(a) ? " used" : "")} onClick={() => toggleAction(a)} disabled={displayApl === 0 && !usedActions.has(a)}>{a}</button>
+            <button key={a} className={"action-btn" + (usedActionsArr.includes(a) ? " used" : "")} onClick={() => toggleAction(a)} disabled={displayApl === 0 && !usedActionsArr.includes(a)}>{a}</button>
           ))}
         </div>
         <div className="wound-row">
@@ -1872,12 +2666,12 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
                 <div className="op-ability-row">
                   {a.cost && (
                     <button
-                      className={"ability-use-btn" + (usedAbilities.has(i) ? " used" : "")}
+                      className={"ability-use-btn" + (usedAbilitiesArr.includes(i) ? " used" : "")}
                       onClick={(e) => toggleAbilityUse(e, i)}
-                      disabled={displayApl === 0 && !usedAbilities.has(i)}
-                      title={usedAbilities.has(i) ? "Restore 1 CP" : "Spend 1 CP"}
+                      disabled={displayApl === 0 && !usedAbilitiesArr.includes(i)}
+                      title={usedAbilitiesArr.includes(i) ? "Restore 1 CP" : "Spend 1 CP"}
                     >
-                      {usedAbilities.has(i) ? <X size={13} /> : null}
+                      {usedAbilitiesArr.includes(i) ? <X size={13} /> : null}
                     </button>
                   )}
                   <button
@@ -1916,6 +2710,22 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
             ))}
           </div>
         )}
+        <div className="op-user-notes">
+          <button className="op-user-notes-btn" onClick={() => setNotesOpen(v => !v)}>
+            <Pencil size={11} />{op.userNotes && !notesOpen ? " Notes ✎" : notesOpen ? " Hide notes" : " Notes"}
+          </button>
+          {notesOpen && (
+            <textarea
+              className="op-user-notes-input"
+              placeholder="Notes about this operative…"
+              value={op.userNotes || ""}
+              onChange={(e) => onChange({ userNotes: e.target.value })}
+            />
+          )}
+          {!notesOpen && op.userNotes && (
+            <div className="op-user-notes-preview">{op.userNotes}</div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1986,16 +2796,34 @@ function patchOpWeapons(op, libOp) {
   };
 }
 
+function fixCopyNames(operatives) {
+  const seen = {};
+  return operatives.map((op) => {
+    const base = op.name.replace(/\s*\(copy\)\s*/gi, "").replace(/\s+\d+$/, "").trim() || "Operative";
+    seen[base] = (seen[base] || 0) + 1;
+    const n = seen[base];
+    return { ...op, name: n === 1 ? base : `${base} ${n}` };
+  });
+}
+
 function migrateWeaponFields(teams) {
   return teams.map((team) => {
     const lib = libraryTeams.find((l) => l.name === team.name)
       || libraryTeams.find((l) => team.name.includes(l.name));
+    const operatives = fixCopyNames(lib
+      ? team.operatives.map((op) => {
+          // Match by libraryName first (already set), then fall back to display name
+          const libOp = lib.operatives.find((lo) => lo.name === (op.libraryName || op.name));
+          const patched = patchOpWeapons(op, libOp);
+          // Retroactively stamp libraryName so renames don't break composition checks
+          if (libOp && !patched.libraryName) return { ...patched, libraryName: libOp.name };
+          return patched;
+        })
+      : team.operatives);
     return {
       ...team,
       killteamId: resolveKtId(team.name, team.killteamId) || (lib && lib.id) || team.killteamId,
-      operatives: lib ? team.operatives.map((op) =>
-        patchOpWeapons(op, lib.operatives.find((lo) => lo.name === op.name))
-      ) : team.operatives,
+      operatives,
     };
   });
 }
@@ -2022,6 +2850,30 @@ function migrateGameWeaponFields(g) {
   };
 }
 
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { crashed: false }; }
+  static getDerivedStateFromError() { return { crashed: true }; }
+  componentDidCatch(err) { console.error("KT crash:", err); }
+  reset() {
+    localStorage.removeItem("kt:gameId");
+    localStorage.removeItem("kt:game");
+    window.history.replaceState({}, "", window.location.pathname);
+    this.setState({ crashed: false });
+  }
+  render() {
+    if (!this.state.crashed) return this.props.children;
+    return (
+      <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:"100vh",gap:16,padding:24,background:"#0a0c0e",color:"#dce0e5"}}>
+        <img src="/firemark.png" style={{width:72,height:72,objectFit:"contain"}} alt="KT" />
+        <p style={{textAlign:"center",color:"#7c8794",maxWidth:320}}>Something went wrong loading the game state.</p>
+        <button onClick={() => this.reset()} style={{background:"#e9a23b",border:"none",color:"#fff",padding:"10px 24px",fontFamily:"inherit",fontSize:15,cursor:"pointer",borderRadius:2}}>
+          Reset &amp; Start Fresh
+        </button>
+      </div>
+    );
+  }
+}
+
 export default function App() {
   const [view, setView] = useState("teams");
   const [teams, setTeams] = useState([]);
@@ -2031,6 +2883,16 @@ export default function App() {
   const [ruleTooltip, setRuleTooltip] = useState(null);
   const firstSave = useRef(true);
   const searchIdxRef = useRef(0);
+  const [gameId, setGameId] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("reset")) {
+      localStorage.removeItem("kt:gameId");
+      window.history.replaceState({}, "", window.location.pathname);
+      return null;
+    }
+    return params.get("game") || localStorage.getItem("kt:gameId") || null;
+  });
+  const playerId = useRef(getPlayerId()).current;
   searchQ = searchQuery;
   _setRuleTooltip = setRuleTooltip;
 
@@ -2069,10 +2931,15 @@ export default function App() {
   useEffect(() => {
     (async () => {
       const t = await store.load("kt:teams", null);
-      const g = await store.load("kt:game", null);
       setTeams(migrateWeaponFields(t || []));
-      setGame(g ? migrateGameWeaponFields(g) : g);
-      if (g) setView("play");
+      const initGameId = new URLSearchParams(window.location.search).get("game") || localStorage.getItem("kt:gameId");
+      if (initGameId) {
+        setView("play");
+      } else {
+        const g = await store.load("kt:game", null);
+        setGame(g ? migrateGameWeaponFields(g) : g);
+        if (g) setView("play");
+      }
       setLoaded(true);
     })();
   }, []);
@@ -2081,16 +2948,37 @@ export default function App() {
   useEffect(() => {
     if (!loaded) return;
     if (firstSave.current) { firstSave.current = false; return; }
+    if (gameId) return;
     store.save("kt:game", game);
-  }, [game, loaded]);
+  }, [game, loaded, gameId]);
 
-  if (!loaded) return <div className="boot"><div className="boot-mark">KT</div><span>Loading cogitator…</span></div>;
+  useEffect(() => {
+    if (!gameId) {
+      localStorage.removeItem("kt:gameId");
+      if (window.location.search) window.history.replaceState({}, "", window.location.pathname);
+      return;
+    }
+    localStorage.setItem("kt:gameId", gameId);
+    window.history.replaceState({}, "", `?game=${gameId}`);
+    const unsub = fbOnValue(fbRef(db, `games/${gameId}`), (snapshot) => {
+      if (!snapshot.exists()) { setGameId(null); setGame(null); return; }
+      const raw = snapshot.val();
+      if (raw.ended) { setGameId(null); setGame(null); return; }
+      setGame(normalizeGame(raw));
+    });
+    return () => unsub();
+  }, [gameId]);
+
+  const [battleBlock, setBattleBlock] = useState(null);
+
+  if (!loaded) return <ErrorBoundary><div className="boot"><img src="/firemark.png" className="boot-mark" alt="KT" /><span>Loading cogitator…</span></div></ErrorBoundary>;
 
   return (
+    <ErrorBoundary>
     <div className="app">
       <style>{CSS}</style>
       <header className="topbar">
-        <span className="topbar-brand">KT</span>
+        <img src="/firemark.png" className="topbar-brand" alt="KT" />
         <div className="topbar-search">
           <Search size={14} className="search-icon" />
           <input
@@ -2114,21 +3002,61 @@ export default function App() {
         </div>
       </header>
       <div className="app-scroll">
-        {view === "teams" && <TeamsView teams={teams} setTeams={setTeams} />}
-        {view === "play" && <PlayView teams={teams} game={game} setGame={setGame} />}
+        {view === "teams" && <TeamsView key={view} teams={teams} setTeams={setTeams} />}
+        {view === "play" && <PlayView teams={teams} game={game} setGame={setGame} gameId={gameId} setGameId={setGameId} playerId={playerId} />}
       </div>
 
       <RuleTooltipOverlay tooltip={ruleTooltip} onClose={() => setRuleTooltip(null)} />
+
+      {battleBlock && (
+        <div className="modal-scrim" onClick={() => setBattleBlock(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>Illegal Teams Detected</h3>
+              <button className="icon-btn" onClick={() => setBattleBlock(null)}><X size={18} /></button>
+            </div>
+            <div className="modal-body">
+              <p style={{color:"var(--muted)",marginBottom:14,lineHeight:1.5}}>
+                The following teams have composition errors and must be fixed before advancing to battle:
+              </p>
+              <ul style={{listStyle:"none",display:"flex",flexDirection:"column",gap:10}}>
+                {battleBlock.map(({name, violations}) => (
+                  <li key={name} style={{background:"var(--panel2)",borderRadius:8,padding:"10px 14px"}}>
+                    <div style={{fontFamily:"var(--display)",fontWeight:700,fontSize:15,color:"var(--amber)",marginBottom:4}}>{name}</div>
+                    {violations.map((v,i) => (
+                      <div key={i} style={{fontSize:13,color:"var(--red)",display:"flex",alignItems:"center",gap:6}}>
+                        <span>⚠</span><span>{v}</span>
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+              <button className="btn btn-amber" style={{marginTop:18,width:"100%"}}
+                onClick={() => { setBattleBlock(null); setView("teams"); }}>
+                Go Fix Teams
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <nav className="tabbar">
         <button className={"tab" + (view === "teams" ? " on" : "")} onClick={() => setView("teams")}>
           <Users size={20} /><span>Teams</span>
         </button>
-        <button className={"tab" + (view === "play" ? " on" : "")} onClick={() => setView("play")}>
+        <button className={"tab" + (view === "play" ? " on" : "")} onClick={() => {
+          const illegal = teams
+            .map(t => ({ name: t.name, violations: checkTeamComposition(t) }))
+            .filter(t => t.violations.length > 0);
+          if (illegal.length > 0) { setBattleBlock(illegal); return; }
+          setView("play");
+        }}>
           <Crosshair size={20} /><span>{game ? "Battle" : "Play"}</span>
           {game && <span className="tab-live" />}
         </button>
       </nav>
     </div>
+    </ErrorBoundary>
   );
 }
 
@@ -2149,11 +3077,12 @@ const CSS = `
 .app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font-family:var(--body);font-size:18px;-webkit-font-smoothing:antialiased}
 .app-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:12px}
 .boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);color:var(--muted);font-family:var(--body)}
-.boot-mark{width:54px;height:54px;border:2px solid var(--amber);color:var(--amber);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:1px}
+.boot-mark{width:54px;height:54px;object-fit:contain;display:block}
+
 
 /* topbar + search */
-.topbar{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--bg2);flex-shrink:0;gap:12px}
-.topbar-brand{font-family:var(--display);font-weight:700;font-size:17px;color:var(--amber);letter-spacing:2px;flex-shrink:0}
+.topbar{display:flex;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--bg2);flex-shrink:0;position:relative}
+.topbar-brand{width:36px;height:36px;object-fit:contain;display:block;position:absolute;left:50%;transform:translateX(-50%)}
 .topbar-search{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line2);border-radius:3px;padding:5px 9px;flex:1;max-width:260px;margin-left:auto}
 .search-icon{color:var(--muted2);flex-shrink:0}
 .search-input{background:none;border:none;color:var(--text);font-family:var(--body);font-size:14px;flex:1;outline:none;min-width:0}
@@ -2174,7 +3103,7 @@ const CSS = `
 /* generic views */
 .view{padding:18px 16px 8px}
 .view-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px;gap:10px}
-.eyebrow{font-family:var(--display);font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);font-weight:600}
+.eyebrow{font-family:var(--display);font-size:15px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);font-weight:600}
 .view-head h2,.edit-headline h2{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:.5px;line-height:1.1}
 .muted{color:var(--muted)} .muted-p{color:var(--muted);font-size:16px;line-height:1.5;margin-bottom:6px}
 
@@ -2207,6 +3136,7 @@ const CSS = `
 .headline-input{font-family:var(--display);font-weight:700;font-size:27px;letter-spacing:.5px}
 .sub-input{color:var(--muted);font-size:16px;margin-top:4px}
 .cp-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.edit-headline .btn{margin-top:14px}
 
 .seg{display:flex;gap:0;border:1px solid var(--line);border-radius:2px;overflow:hidden;margin-bottom:16px}
 .seg-btn{flex:1;background:var(--panel);border:none;color:var(--muted);padding:9px;font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;border-right:1px solid var(--line)}
@@ -2303,16 +3233,17 @@ select.inp{appearance:none}
 .phase-dot.initiative{background:var(--amber);box-shadow:0 0 14px var(--amber)}
 .phase-dot.strategy{background:var(--teal);box-shadow:0 0 14px var(--teal)}
 .phase-dot.firefight{background:var(--red);box-shadow:0 0 14px var(--red)}
+.phase-dot.completed{background:var(--gold);box-shadow:0 0 14px var(--gold)}
 .phase-initiative-tip{display:flex;align-items:center;gap:4px;font-size:20px;color:var(--amber);text-transform:uppercase;letter-spacing:1px}
 .phase-name{font-family:var(--display);font-weight:700;font-size:90px;letter-spacing:2px;text-transform:uppercase;line-height:1}
 .phase-next{display:flex;align-items:center;gap:4px;font-size:20px;color:var(--muted2);text-transform:uppercase;letter-spacing:1px}
 .phase-end{color:var(--amber)}
 
 .side-switch{display:flex;gap:0;border-bottom:1px solid var(--line);overflow-x:auto}
-.side-tab{flex:1;min-width:130px;background:var(--bg2);border:none;border-bottom:3px solid transparent;padding:9px 10px;cursor:pointer;display:flex;flex-direction:column;gap:2px;align-items:center;flex-shrink:0;color:var(--muted);transition:background .15s}
-.side-tab.on{color:var(--text)}
-.side-tab-name{display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:600;font-size:19px;letter-spacing:.3px;color:var(--text);text-align:center}
-.side-tab-stats{display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:16px;color:var(--muted)}
+.side-tab{flex:1;min-width:130px;background:var(--bg2);border:none;border-bottom:3px solid transparent;padding:9px 10px;cursor:pointer;display:flex;flex-direction:column;gap:2px;align-items:center;flex-shrink:0;color:var(--amber);transition:background .15s}
+.side-tab.on{color:var(--amber)}
+.side-tab-name{display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:.3px;color:var(--amber);text-align:center}
+.side-tab-stats{display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:16px;color:var(--amber)}
 
 .side-head{display:flex;align-items:stretch;justify-content:center;gap:9px;margin-bottom:12px;padding-bottom:11px;border-bottom:1px solid var(--line)}
 .side-head-text{display:flex;flex-direction:column;justify-content:center}
@@ -2354,6 +3285,19 @@ select.inp{appearance:none}
 .kill-vp-normal{color:var(--green)}
 .kill-vp-small{color:var(--red)}
 
+/* collapsible ploy bars */
+.ploy-bars{display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+.ploy-bar-section{border-top:1px solid var(--line)}
+.ploy-bar-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;background:none;border:none;padding:10px 14px;cursor:pointer;font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);text-align:left;transition:background .12s}
+.ploy-bar-toggle:hover{background:rgba(255,255,255,.03)}
+.ploy-bar-toggle.strategy{color:var(--teal)}
+.ploy-bar-toggle.firefight{color:var(--red)}
+.ploy-bar-meta{display:flex;align-items:center;gap:8px}
+.ploy-bar-active-count{font-size:11px;background:var(--amber);color:#000;padding:1px 6px;border-radius:10px;font-family:var(--mono);font-weight:700;letter-spacing:.5px}
+.ploy-bar-chevron{transition:transform .18s;flex-shrink:0}
+.ploy-bar-chevron.open{transform:rotate(90deg)}
+.ploy-bar-body{padding:4px 10px 8px;display:flex;flex-direction:column;gap:3px}
+
 /* ploys */
 .ploy-list{display:flex;flex-direction:column;gap:3px;margin-bottom:12px}
 .ploy-section-head{font-family:var(--display);font-size:13px;letter-spacing:2px;text-transform:uppercase;font-weight:700;padding:7px 0 4px;border-bottom:1px solid var(--line);margin-bottom:2px}
@@ -2383,6 +3327,20 @@ select.inp{appearance:none}
 .equip-item b{font-family:var(--display);letter-spacing:.3px;color:var(--amber)}
 .equip-item span{color:var(--muted)}
 
+/* side-by-side columns in battle panel */
+.side-columns{display:flex;gap:10px;align-items:flex-start;margin-top:4px}
+.side-col-ops{flex:1;min-width:0;max-width:45%}
+.side-col-menus{flex:1;min-width:0;display:flex;flex-direction:column;gap:0;padding-top:62px}
+@media(max-width:640px){.side-columns{flex-direction:column}.side-col-menus{width:100%}.side-col-ops{max-width:100%}}
+
+/* operative quick-nav */
+.op-quicknav{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;position:sticky;top:0;z-index:10;background:var(--bg);padding:6px 0 8px}
+.op-qn-btn{background:var(--panel);border:1px solid var(--line2);color:var(--muted);font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.5px;text-transform:uppercase;padding:7px 12px;border-radius:2px;cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
+.op-qn-btn:hover{background:var(--panel2);color:var(--amber)}
+.op-qn-btn.activated{border-color:var(--amber-dim);color:var(--amber);background:rgba(233,162,59,.1)}
+.op-qn-btn.dead{opacity:.35;text-decoration:line-through}
+.op-qn-btn.pinned{background:var(--amber);border-color:var(--amber);color:#111}
+
 /* operative card */
 .op-grid{display:flex;flex-direction:column;gap:10px}
 .op-card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--green);padding:11px 12px;border-radius:2px;transition:border-color .15s}
@@ -2405,6 +3363,16 @@ select.inp{appearance:none}
 .status-btn.order-engage.on{background:rgba(233,162,59,.2);border-color:var(--amber);color:var(--amber)}
 .op-stats{display:flex;gap:14px;margin-top:6px;font-family:var(--mono)}
 .op-stats span{display:flex;align-items:flex-end;gap:4px}
+.apl-adj-btn{background:none;border:1px solid var(--line2);border-radius:2px;color:var(--muted2);cursor:pointer;padding:1px 3px;display:flex;align-items:center;line-height:1}
+.apl-adj-btn:hover{border-color:var(--amber);color:var(--amber)}
+.vantage-group{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap}
+.vantage-btns{display:flex;flex-direction:column;gap:3px}
+.vantage-btn{display:flex;align-items:center;gap:5px;background:none;border:1px solid var(--line2);border-radius:2px;padding:3px 8px;font-size:12px;color:var(--muted);cursor:pointer;font-family:var(--mono);letter-spacing:.5px;text-transform:uppercase;line-height:1.3;transition:background .12s,border-color .12s,color .12s}
+.vantage-btn:hover{border-color:var(--muted);color:var(--text)}
+.vantage-btn.on{border-color:var(--amber);color:var(--amber);background:rgba(233,162,59,.1)}
+.vantage-kw{text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.vantage-btn:not(.on) .vantage-kw:hover{color:var(--gold)}
+.vantage-btn.on .vantage-kw:hover{color:var(--gold)}
 .stat-val{font-size:18px;font-weight:700;color:var(--text)}
 .stat-icon{color:var(--gold);flex-shrink:0}
 .stat-lbl{font-size:11px;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin-left:2px;align-self:flex-end;padding-bottom:1px}
@@ -2464,18 +3432,52 @@ select.inp{appearance:none}
 .ability-chevron.open{transform:rotate(90deg)}
 .op-ability-body{font-size:14px;color:var(--muted);line-height:1.55;padding:4px 6px 6px 22px}
 .vp-total{font-family:var(--display);font-size:36px;font-weight:700;color:var(--amber);line-height:1;text-align:center}
+.vp-adjust-row{display:flex;align-items:center;justify-content:center;gap:8px}
+.vp-adj-btn{background:none;border:1px solid var(--line2);border-radius:2px;color:var(--muted2);cursor:pointer;padding:4px 7px;display:flex;align-items:center;line-height:1;flex-shrink:0}
+.vp-adj-btn:hover{border-color:var(--amber);color:var(--amber)}
+.vp-adj-btn:disabled{opacity:.3;cursor:not-allowed}
+
+/* notes */
+.op-user-notes{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.op-user-notes-btn{background:none;border:none;color:var(--muted2);font-family:var(--display);font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:0}
+.op-user-notes-btn:hover{color:var(--amber)}
+.op-user-notes-input{width:100%;margin-top:6px;background:var(--bg2);border:1px solid var(--line2);color:var(--text);font-family:var(--body);font-size:14px;padding:7px 9px;border-radius:2px;outline:none;resize:vertical;min-height:64px;line-height:1.5}
+.op-user-notes-input:focus{border-color:var(--amber)}
+.op-user-notes-preview{margin-top:5px;font-size:13px;color:var(--muted);font-style:italic;line-height:1.4;white-space:pre-wrap}
+.side-notes-input{display:block;width:100%;margin-top:8px;background:var(--bg2);border:1px solid var(--line2);color:var(--text);font-family:var(--body);font-size:15px;padding:9px 11px;border-radius:2px;outline:none;resize:vertical;min-height:80px;line-height:1.5}
+.side-notes-input:focus{border-color:var(--amber)}
+
+/* dice roller */
+.dice-panel{max-width:320px;margin:8px auto 0;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;padding:10px 14px 8px}
+.dice-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.dice-count-btn{background:var(--panel2);border:1px solid var(--line2);color:var(--text);width:30px;height:30px;border-radius:2px;cursor:pointer;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.dice-count-btn:hover{border-color:var(--amber);color:var(--amber)}
+.dice-count-val{font-family:var(--display);font-size:20px;font-weight:800;color:var(--text);min-width:22px;text-align:center}
+.dice-type-btn{background:var(--panel2);border:1px solid var(--line2);color:var(--muted);font-family:var(--display);font-size:14px;font-weight:700;padding:5px 12px;border-radius:2px;cursor:pointer;letter-spacing:.5px;height:30px}
+.dice-type-btn.on{background:var(--amber);border-color:var(--amber);color:#111}
+.dice-roll-btn{flex:1;min-width:60px;background:var(--amber);border:none;color:#111;font-family:var(--display);font-size:14px;font-weight:800;padding:5px 10px;border-radius:2px;cursor:pointer;letter-spacing:1px;text-transform:uppercase;height:30px}
+.dice-roll-btn:active{filter:brightness(.8)}
+.dice-output{margin-top:8px}
+.dice-results{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px;justify-content:center}
+.die-face{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:4px;font-family:var(--display);font-size:18px;font-weight:800;border:2px solid}
+.die-face.d6-crit{background:rgba(233,162,59,.22);border-color:var(--amber);color:var(--amber)}
+.die-face.d6-fail{background:rgba(214,69,63,.18);border-color:var(--red);color:var(--red)}
+.die-face.d6-normal{background:var(--panel2);border-color:var(--line2);color:var(--text)}
+.die-face.d3-crit{background:rgba(70,167,189,.18);border-color:var(--teal);color:var(--teal)}
+.die-face.d3-low{background:var(--panel2);border-color:var(--line2);color:var(--muted)}
+.die-face.d3-normal{background:var(--panel2);border-color:var(--line2);color:var(--text)}
+.dice-summary{font-size:12px;color:var(--amber);font-family:var(--display);font-weight:600;letter-spacing:.5px;text-align:center}
 
 /* log */
-.log-drawer{margin-top:auto;border-top:1px solid var(--line);background:var(--bg2)}
-.log-handle{width:100%;display:flex;align-items:center;gap:8px;background:none;border:none;color:var(--muted);padding:11px 16px;font-family:var(--display);font-weight:600;letter-spacing:1.5px;text-transform:uppercase;font-size:16px;cursor:pointer}
-.log-count{background:var(--panel2);border:1px solid var(--line);font-family:var(--mono);font-size:15px;padding:0 6px;border-radius:2px}
-.log-caret{margin-left:auto}
-.log-body{max-height:200px;overflow-y:auto;padding:0 16px 14px}
-.log-actions{display:flex;justify-content:flex-end;padding:2px 0 8px}
-.link-btn{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;text-decoration:underline}
-.log-empty{color:var(--muted2);font-size:17px;padding:6px 0}
-.log-line{display:flex;gap:9px;padding:5px 0;border-bottom:1px solid var(--line);font-size:17px}
-.log-tp{font-family:var(--mono);font-size:15px;color:var(--amber);flex-shrink:0;padding-top:1px}
+.log-inline-panel{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.log-inline-actions{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.log-inline-title{font-family:var(--display);font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px}
+.log-count{background:var(--panel2);border:1px solid var(--line);font-family:var(--mono);font-size:13px;padding:0 5px;border-radius:2px}
+.log-body{max-height:180px;overflow-y:auto}
+.link-btn{background:none;border:none;color:var(--muted);font-size:14px;cursor:pointer;text-decoration:underline}
+.log-empty{color:var(--muted2);font-size:15px;padding:4px 0}
+.log-line{display:flex;gap:9px;padding:4px 0;border-bottom:1px solid var(--line);font-size:15px}
+.log-tp{font-family:var(--mono);font-size:13px;color:var(--amber);flex-shrink:0;padding-top:2px}
 .log-text{color:var(--text)}
 
 /* rules tab */
@@ -2498,13 +3500,13 @@ select.inp{appearance:none}
 .rules-ref-head{font-family:var(--display);font-weight:700;font-size:18px;text-transform:uppercase;letter-spacing:.5px;color:var(--amber);margin-bottom:4px}
 .rules-qref-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .rules-head{font-family:var(--display);font-weight:700;font-size:17px;letter-spacing:.5px;color:var(--amber);margin-top:4px;padding-bottom:4px;border-bottom:1px solid var(--line)}
-.rules-muted{color:var(--muted);font-weight:400;font-size:15px}
+.rules-muted{color:var(--text);font-weight:400;font-size:15px}
 .rules-block{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
 .rules-sub{font-family:var(--display);font-weight:600;font-size:19px;color:var(--text)}
 .rules-steps{display:flex;flex-direction:column;gap:5px}
 .rules-step{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);padding:7px 10px;border-radius:2px}
 .rules-step-title{font-family:var(--display);font-weight:600;font-size:19px;letter-spacing:.3px;margin-bottom:2px}
-.rules-step-pt{font-size:18px;color:var(--muted);line-height:1.4}
+.rules-step-pt{font-size:18px;color:var(--text);line-height:1.4}
 .rules-note{font-size:14px;color:var(--muted2);font-style:italic;margin-top:2px}
 .rules-tp-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .rules-tp-col{background:var(--panel);border:1px solid var(--line);border-top-width:3px;padding:8px 9px;border-radius:2px;display:flex;flex-direction:column;gap:3px}
@@ -2523,7 +3525,7 @@ select.inp{appearance:none}
 .rules-special-row{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);align-items:baseline}
 .rules-special-row:last-child{border-bottom:none}
 .rules-special-name{font-family:var(--display);font-weight:700;font-size:18px;color:var(--gold);flex-shrink:0;min-width:120px}
-.rules-special-desc{font-size:17px;color:var(--muted);line-height:1.4}
+.rules-special-desc{font-size:17px;color:var(--text);line-height:1.4}
 
 /* view-head with actions */
 .view-head-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
@@ -2586,7 +3588,7 @@ select.inp{appearance:none}
 .ploy-type-select{width:110px;flex-shrink:0}
 
 /* teams home */
-.teams-cta{display:flex;gap:12px;justify-content:center;padding:20px 16px 8px}
+.teams-cta{display:flex;gap:8px;justify-content:center;padding:20px 16px 8px;flex-wrap:wrap}
 .btn-lg{font-size:16px;padding:13px 24px;gap:8px}
 .btn-cta{color:#0a0c0e}
 
@@ -2600,7 +3602,7 @@ select.inp{appearance:none}
 .tacop-name{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:.5px}
 .tacop-chevron{color:var(--muted);transition:transform .2s;flex-shrink:0}
 .tacop-chevron.open{transform:rotate(90deg)}
-.tacop-body{padding:10px 12px;font-size:14px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.tacop-body{padding:10px 12px;font-size:14px;line-height:1.6;color:var(--text);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .tacop-body p{margin:0}
 .tacop-body ul{padding-left:16px;display:flex;flex-direction:column;gap:4px}
 .tacop-body strong{color:var(--text);font-weight:600}
@@ -2623,7 +3625,7 @@ select.inp{appearance:none}
 .game-tacop-name .tacop-chevron{color:var(--muted2)}
 .game-tacop-remove{background:none;border:none;cursor:pointer;color:var(--muted2);display:flex;align-items:center;flex-shrink:0;padding:0}
 .game-tacop-remove:hover{color:var(--red)}
-.game-tacop-desc{padding:8px 12px 10px 38px;font-size:13px;line-height:1.6;color:var(--muted);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.game-tacop-desc{padding:8px 12px 10px 38px;font-size:13px;line-height:1.6;color:var(--text);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
 .game-tacop-desc p{margin:0}
 .game-tacop-desc ul{padding-left:16px;display:flex;flex-direction:column;gap:3px}
 .game-tacop-desc strong{color:var(--text);font-weight:600}
@@ -2632,6 +3634,38 @@ select.inp{appearance:none}
 .game-tacops-pick-head.universal{color:var(--teal)}
 .game-tacops-pick-item{display:block;width:100%;background:none;border:none;border-bottom:1px solid var(--line);text-align:left;padding:9px 14px;font-size:14px;color:var(--text);cursor:pointer}
 .game-tacops-pick-item:hover{background:var(--panel2);color:var(--amber)}
+
+/* ── JOINT OPS ───────────────────────────────────────────────────── */
+.jo-header{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.jo-attribution{font-size:13px;color:var(--muted2);margin-top:6px;line-height:1.4}
+.jo-cache-date{font-size:11px;color:var(--muted2);margin-top:2px;font-family:var(--mono)}
+.jo-flavour{font-size:15px;color:var(--muted);font-style:italic;line-height:1.5;margin-bottom:10px;border-left:3px solid var(--amber-dim);padding-left:10px}
+.jo-behaviour{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 14px;margin-bottom:10px}
+.jo-behaviour-name{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
+.jo-behaviour-name.brawler{color:var(--red)}
+.jo-behaviour-name.marksman{color:var(--teal)}
+.jo-action-list{display:flex;flex-direction:column;gap:5px}
+.jo-action-row{display:flex;align-items:flex-start;gap:10px;font-size:15px;color:var(--text);line-height:1.4}
+.jo-action-num{font-family:var(--mono);font-weight:700;font-size:13px;color:var(--amber);background:rgba(233,162,59,.12);border:1px solid var(--amber-dim);min-width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:2px;flex-shrink:0;margin-top:1px}
+.jo-cards-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.jo-card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.jo-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.jo-card-name{font-family:var(--display);font-weight:700;font-size:18px;letter-spacing:.5px}
+.jo-card-behaviour{font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;padding:2px 6px;border-radius:2px}
+.jo-card-behaviour.brawler{background:rgba(214,69,63,.15);color:var(--red);border:1px solid rgba(214,69,63,.3)}
+.jo-card-behaviour.marksman{background:rgba(70,167,189,.15);color:var(--teal);border:1px solid rgba(70,167,189,.3)}
+.jo-statline{display:flex;gap:8px}
+.jo-stat{display:flex;flex-direction:column;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:2px;padding:4px 6px;min-width:36px}
+.jo-stat-val{font-family:var(--mono);font-weight:700;font-size:17px;color:var(--gold);line-height:1}
+.jo-stat-lbl{font-size:9px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted2);margin-top:1px}
+.jo-weapons{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:6px}
+.jo-weap{background:var(--bg2);border-radius:2px;padding:5px 7px}
+.jo-weap-name{font-family:var(--display);font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px}
+.jo-weap-stats{display:flex;gap:8px;font-family:var(--mono);font-size:12px;color:var(--muted);flex-wrap:wrap}
+.jo-weap-rules{color:var(--teal)}
+.jo-weap-note{font-size:11px;color:var(--muted2);font-style:italic;margin-top:2px}
+.jo-ability{border-top:1px solid var(--line);padding-top:6px;font-size:13px;color:var(--amber);line-height:1.4}
+@media(max-width:640px){.jo-cards-grid{grid-template-columns:1fr}}
 
 /* ── VIOLATIONS ─────────────────────────────────────────────────── */
 .team-violations{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
@@ -2674,6 +3708,13 @@ select.inp{appearance:none}
   .resources{flex-wrap:wrap;gap:6px;justify-content:flex-start}
   .kills-combo{flex:0 0 100%;order:10}
 
+  /* shrink the 4 icon-buttons so they fit side-by-side on narrow screens */
+  .rules-inline-btn{padding:7px 8px}
+  .rules-inline-btn span{font-size:15px;letter-spacing:.5px}
+
+  /* dice panel takes full available width on mobile */
+  .dice-panel{max-width:100%}
+
   /* bigger touch targets for status buttons */
   .status-btn{font-size:14px;padding:8px 11px}
 
@@ -2684,12 +3725,12 @@ select.inp{appearance:none}
   .panel{padding:10px}
 
   /* topbar */
-  .topbar{padding:5px 8px;gap:8px}
-  .topbar-brand{font-size:16px}
+  .topbar{padding:5px 8px}
+  .topbar-brand{width:32px;height:32px}
 
   /* side tabs */
   .side-tab{min-width:100px;padding:8px 6px;border-bottom-width:3px}
-  .side-tab-name{font-size:14px}
+  .side-tab-name{font-size:20px}
   .side-tab-stats{font-size:12px}
 
   /* rules 3-col grid → 2-col on mobile */
@@ -2703,5 +3744,126 @@ select.inp{appearance:none}
 
   /* search bar full width on mobile */
   .topbar-search{flex:1;max-width:none}
+
+  /* 4-col stat grids → 2-col */
+  .grid4{grid-template-columns:1fr 1fr}
+
+  /* op stats wrap so they don't bleed off-screen */
+  .op-stats{flex-wrap:wrap;gap:10px}
+
+  /* weapon name takes remaining space; long names don't push stats off-edge */
+  .ow-name{flex:1;min-width:0;word-break:break-word}
+  .weap-top{flex-wrap:wrap}
+
+  /* tighten outer padding on narrow phones */
+  .view{padding:12px 10px 8px}
+
+  /* team-row meta: don't let chips crowd off the edge */
+  .team-row-meta{gap:4px}
+  .team-row-name{font-size:17px}
+
+  /* op name slightly smaller */
+  .op-name{font-size:19px}
+
+  /* modal: allow it to be taller on small screens */
+  .modal{max-height:94vh}
+
+  /* violation badges can wrap tightly */
+  .violation-badge{font-size:11px;padding:2px 5px}
+
+  /* touch: CP/VP steppers */
+  .step-btn{width:44px;height:44px}
+  /* touch: wound +/- buttons */
+  .w-btn{width:40px;height:40px}
+  /* touch: generic icon buttons */
+  .icon-btn{width:42px;height:42px}
+  /* touch: equipment checkboxes */
+  .equip-check{width:34px;height:34px;min-width:34px}
+  /* touch: ability-use markers */
+  .ability-use-btn{width:34px;height:34px}
+  /* touch: tac op + button */
+  .game-tacops-add-btn{width:36px;height:36px}
+  /* touch: tac op row — full-height tap for score & remove */
+  .game-tacop-main{min-height:48px;align-items:stretch}
+  .game-tacop-score,.game-tacop-remove{padding:0 12px}
+  /* touch: tac op picker list items */
+  .game-tacops-pick-item{min-height:48px;display:flex;align-items:center}
+  /* layout: more scroll room in tac op picker */
+  .game-tacops-picker{max-height:55vh}
+  /* touch: 4 seg-tabs fit on narrow screens */
+  .seg-btn{padding:11px 6px;font-size:12px;letter-spacing:.3px}
+  /* touch: mp copy button */
+  .mp-copy{padding:7px 12px;font-size:13px}
+  /* layout: shrink page title so action buttons don't crowd */
+  .view-head h2{font-size:22px}
+  /* layout: shrink accordion headers */
+  .acc-head{font-size:18px;padding:12px 14px}
+  /* layout: wrap game-code banner on very narrow screens */
+  .game-code-banner{flex-wrap:wrap;gap:6px}
 }
+
+@media (max-width:420px){
+  .phase-name{font-size:32px;letter-spacing:1px}
+  .teams-cta{padding:16px 10px 8px}
+}
+@media (max-width:400px){
+  /* extra-tight phones */
+  .phase-name{font-size:28px}
+  .tp-num{font-size:38px}
+  .phase-side-btn{padding:8px 10px}
+  .grid4{grid-template-columns:1fr 1fr}
+  .view{padding:10px 8px 8px}
+  .op-name{font-size:17px}
+  .status-btn{font-size:12px;padding:5px 7px}
+  .seg-btn{font-size:11px;letter-spacing:0;padding:11px 4px}
+  .view-head h2{font-size:20px}
+}
+
+/* ── MULTIPLAYER ─────────────────────────────────────────────────── */
+.join-section{margin-bottom:16px;display:flex;flex-direction:column;gap:8px}
+.join-row{display:flex;gap:8px}
+.join-code-input{flex:1;font-family:var(--mono);font-size:17px;letter-spacing:3px;text-transform:uppercase;font-weight:700;border:2px solid var(--amber);color:var(--amber);background:rgba(233,162,59,.07)}
+.join-code-input:focus{outline:none;box-shadow:0 0 0 3px rgba(233,162,59,.25);border-color:var(--amber)}
+.join-code-input::placeholder{color:var(--amber-dim);opacity:.7}
+.join-error{font-size:13px;color:var(--red);padding:4px 0}
+.join-divider{display:flex;align-items:center;gap:10px;color:var(--muted2);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.join-divider::before,.join-divider::after{content:'';flex:1;height:1px;background:var(--line)}
+.game-code-banner{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:3px;margin-bottom:8px}
+.muted-label{font-size:13px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;color:var(--muted2)}
+.game-code-text{font-family:var(--mono);font-size:24px;font-weight:700;letter-spacing:4px;color:var(--amber)}
+.mp-banner{display:flex;align-items:center;gap:10px;padding:6px 16px;background:rgba(233,162,59,.07);border-bottom:1px solid var(--line);font-size:13px}
+.mp-code{font-family:var(--mono);font-weight:700;letter-spacing:3px;color:var(--amber);font-size:15px}
+.mp-copy{display:flex;align-items:center;gap:5px;background:none;border:1px solid var(--line2);color:var(--muted);border-radius:2px;padding:3px 9px;font-size:12px;cursor:pointer;font-family:var(--body)}
+.mp-copy:hover{border-color:var(--amber);color:var(--amber)}
+.claim-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.claim-card.claimed{opacity:.7}
+.claim-card-info{display:flex;align-items:center;gap:10px}
+.claim-card-name{font-family:var(--display);font-weight:700;font-size:20px;color:var(--text)}
+.claim-card-team{font-size:15px;color:var(--muted)}
+.readonly-banner{display:flex;align-items:center;gap:7px;padding:6px 12px;background:rgba(255,255,255,.04);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);margin:-16px -16px 12px}
+.panel-readonly button,.panel-readonly input,.panel-readonly select,.panel-readonly textarea{pointer-events:none;cursor:default}
+.panel-readonly .readonly-banner{pointer-events:auto}
+.tacops-hidden{display:flex;align-items:center;gap:7px;padding:10px 0;font-size:13px;color:var(--muted2);font-style:italic}
+
+/* lobby */
+.lobby-players{display:flex;flex-direction:column;gap:8px}
+.lobby-player-row{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:3px;transition:border-color .2s}
+.lobby-player-row.joined{border-color:var(--line2)}
+.lobby-player-info{flex:1;display:flex;flex-direction:column;gap:3px}
+.lobby-player-name{font-family:var(--display);font-weight:700;font-size:19px}
+.lobby-player-team{font-size:15px;color:var(--muted)}
+.lobby-status-chip{font-size:14px;padding:4px 10px;border-radius:2px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.lobby-status-chip.joined{border-color:var(--teal);color:var(--teal)}
+.lobby-status-chip.you{border-color:var(--amber);color:var(--amber)}
+.lobby-status-chip.waiting{opacity:.5}
+.lobby-kick-btn{background:none;border:1px solid var(--line2);color:var(--muted2);border-radius:2px;padding:6px 9px;cursor:pointer;display:flex;align-items:center;flex-shrink:0;transition:background .15s,color .15s,border-color .15s}
+.lobby-kick-btn:hover{background:rgba(214,69,63,.1);color:var(--red);border-color:var(--red)}
+.lobby-tacops-section{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px}
+.lobby-tacops-head{display:flex;align-items:center;gap:7px;font-family:var(--display);font-weight:700;font-size:18px;letter-spacing:.5px;color:var(--amber);margin-bottom:6px}
+.lobby-tacops-note{font-size:15px;color:var(--muted);margin-bottom:10px}
+.lobby-start{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.lobby-wait-note{font-size:15px;color:var(--muted);text-align:center}
+.lobby-guest-wait{display:flex;align-items:center;gap:10px;justify-content:center;padding:16px;color:var(--muted);font-size:16px}
+.lobby-wait-spinner{width:16px;height:16px;border:2px solid var(--line2);border-top-color:var(--amber);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
 `;
