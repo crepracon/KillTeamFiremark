@@ -37,6 +37,11 @@ const store = {
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
+// Prepends Vite's configured base path so absolute-looking asset paths
+// (e.g. "/firemark.png") still resolve when the app is hosted on a
+// sub-path, like a GitHub Pages project site.
+const withBase = (path) => import.meta.env.BASE_URL + path.replace(/^\//, "");
+
 const MOD_RX = /([+-]\d+(?:\s*(?:CP|AP|VP|Damage|Wound|Attack|Move|Save|inch)s?)?|\b\d+D\d+|\bD\d+\b|\b[3-6]\+|\b\d+\s*(?:CP|AP|VP)\b|(?:Piercing|Lethal|Blast|Torrent|Devastating|Sustained|Grav)\s+\d+["+]?|\b(?:Heavy|Ceaseless|Balanced|Rending|Stun|Silent|Brutal|Fusillade|Indirect|Limited|Relentless|Psychic|Seek|Reroll|Explosive|No Cover)\b|\[\d+AP\]|\[Free\]|\b\d+"|\bin the first turning point\b|\bmarkers? up to\b|\bone player\b)/gi;
 const CAPS_RX = /\b[A-Z]{3,}(?:\s+[A-Z]{2,})*\b/g;
 
@@ -543,7 +548,7 @@ function TeamRulesLink({ team, iconOnly = false }) {
   return (
     <a
       className={iconOnly ? "icon-btn" : "btn btn-amber"}
-      href={url}
+      href={withBase(url)}
       download={filename}
       aria-label="Download team rules PDF"
       title="Download team rules PDF"
@@ -1112,7 +1117,7 @@ function RulesView() {
 
         <AccordionItem title="Targeting" isOpen={io("targeting")} onToggle={() => toggle("targeting")}>
           <div style={{ padding: "4px 0 8px" }}>
-            <img src="/Rules_Targeting.png" alt="Targeting rules" style={{ width: "100%", borderRadius: 3, display: "block" }} />
+            <img src={withBase("/Rules_Targeting.png")} alt="Targeting rules" style={{ width: "100%", borderRadius: 3, display: "block" }} />
           </div>
         </AccordionItem>
 
@@ -1413,7 +1418,7 @@ function PlayView({ teams, game, setGame, gameId, setGameId, playerId }) {
   const myPlayerIndex = gameId && game ? game.sides.findIndex((s) => s.ownerId === playerId) : -1;
   const isHost = !gameId || (game ? game.hostId === playerId : false);
   if (gameId && !game) return (
-    <div className="view"><div className="empty"><img src="/firemark.png" className="boot-mark" alt="KT" /><p style={{marginTop:12}}>Connecting to game {gameId}…</p></div></div>
+    <div className="view"><div className="empty"><img src={withBase("/firemark.png")} className="boot-mark" alt="KT" /><p style={{marginTop:12}}>Connecting to game {gameId}…</p></div></div>
   );
   if (gameId && game && myPlayerIndex === -1) return (
     <ClaimSide game={game} gameId={gameId} playerId={playerId} setGameId={setGameId} setGame={setGame} />
@@ -2864,7 +2869,7 @@ class ErrorBoundary extends React.Component {
     if (!this.state.crashed) return this.props.children;
     return (
       <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",height:"100vh",gap:16,padding:24,background:"#0a0c0e",color:"#dce0e5"}}>
-        <img src="/firemark.png" style={{width:72,height:72,objectFit:"contain"}} alt="KT" />
+        <img src={withBase("/firemark.png")} style={{width:72,height:72,objectFit:"contain"}} alt="KT" />
         <p style={{textAlign:"center",color:"#7c8794",maxWidth:320}}>Something went wrong loading the game state.</p>
         <button onClick={() => this.reset()} style={{background:"#e9a23b",border:"none",color:"#fff",padding:"10px 24px",fontFamily:"inherit",fontSize:15,cursor:"pointer",borderRadius:2}}>
           Reset &amp; Start Fresh
@@ -2971,14 +2976,14 @@ export default function App() {
 
   const [battleBlock, setBattleBlock] = useState(null);
 
-  if (!loaded) return <ErrorBoundary><div className="boot"><img src="/firemark.png" className="boot-mark" alt="KT" /><span>Loading cogitator…</span></div></ErrorBoundary>;
+  if (!loaded) return <ErrorBoundary><div className="boot"><img src={withBase("/firemark.png")} className="boot-mark" alt="KT" /><span>Loading cogitator…</span></div></ErrorBoundary>;
 
   return (
     <ErrorBoundary>
     <div className="app">
       <style>{CSS}</style>
       <header className="topbar">
-        <img src="/firemark.png" className="topbar-brand" alt="KT" />
+        <img src={withBase("/firemark.png")} className="topbar-brand" alt="KT" />
         <div className="topbar-search">
           <Search size={14} className="search-icon" />
           <input
