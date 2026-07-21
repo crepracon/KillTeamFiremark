@@ -3,7 +3,7 @@ import {
   Plus, Minus, Trash2, X, Check, ChevronLeft, ChevronRight,
   Shield, Swords, Skull, Play, RotateCcw, Users, Crosshair, Target,
   Zap, Flag, Pencil, ArrowLeft, Footprints, Package, ScrollText, Copy, Search,
-  Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download,
+  Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download, Upload, Share2,
 } from "lucide-react";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import { db, getPlayerId, generateGameCode, normalizeGame } from "./firebase.js";
@@ -36,6 +36,36 @@ const store = {
 };
 
 const uid = () => Math.random().toString(36).slice(2, 9);
+
+const TEAM_CODE_PREFIX = "KT1:";
+
+function encodeTeamCode(team) {
+  const json = JSON.stringify(team);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return TEAM_CODE_PREFIX + b64;
+}
+
+function decodeTeamCode(code) {
+  const trimmed = code.trim();
+  const b64 = trimmed.startsWith(TEAM_CODE_PREFIX) ? trimmed.slice(TEAM_CODE_PREFIX.length) : trimmed;
+  const json = decodeURIComponent(escape(atob(b64)));
+  const team = JSON.parse(json);
+  if (!team || typeof team !== "object" || !Array.isArray(team.operatives)) throw new Error("Invalid team code");
+  return team;
+}
+
+function cloneTeamFresh(team) {
+  return {
+    ...team,
+    id: uid(),
+    operatives: (team.operatives || []).map((o) => ({
+      ...o, id: uid(),
+      weapons: (o.weapons || []).map((w) => ({ ...w, id: uid() })),
+    })),
+    ploys: (team.ploys || []).map((p) => ({ ...p, id: uid() })),
+    equipment: (team.equipment || []).map((e) => ({ ...e, id: uid() })),
+  };
+}
 
 // Prepends Vite's configured base path so absolute-looking asset paths
 // (e.g. "/firemark.png") still resolve when the app is hosted on a
@@ -388,6 +418,62 @@ function TeamsView({ teams, setTeams }) {
   const [showLibrary, setShowLibrary] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showJointOps, setShowJointOps] = useState(false);
+  const fileInputRef = useRef(null);
+  const [backupMsg, setBackupMsg] = useState("");
+  const [showCodeImport, setShowCodeImport] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [codeErr, setCodeErr] = useState("");
+
+  const flashBackupMsg = (msg) => {
+    setBackupMsg(msg);
+    setTimeout(() => setBackupMsg(""), 3500);
+  };
+
+  const exportTeams = () => {
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), teams }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `killteam-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const importTeams = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const imported = Array.isArray(parsed) ? parsed : parsed.teams;
+        if (!Array.isArray(imported)) throw new Error("bad format");
+        const withNewIds = imported.map(cloneTeamFresh);
+        setTeams((prev) => [...prev, ...withNewIds]);
+        flashBackupMsg(`Restored ${withNewIds.length} team(s) from backup.`);
+      } catch {
+        flashBackupMsg("Couldn't read that file — make sure it's a Kill Team backup JSON file.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const importFromCode = () => {
+    try {
+      const decoded = decodeTeamCode(codeInput);
+      const fresh = cloneTeamFresh(decoded);
+      setTeams((prev) => [...prev, fresh]);
+      setShowCodeImport(false);
+      setCodeInput("");
+      setCodeErr("");
+      flashBackupMsg(`Added "${fresh.name || "team"}" from code.`);
+    } catch {
+      setCodeErr("That doesn't look like a valid Kill Team code.");
+    }
+  };
 
   const addFromLibrary = (libTeam) => {
     const copy = {
@@ -440,7 +526,35 @@ function TeamsView({ teams, setTeams }) {
           <div className="eyebrow">Roster</div>
           <h2>Your kill teams</h2>
         </div>
+        <div className="teams-backup-actions">
+          <button className="btn btn-ghost" onClick={exportTeams} title="Download a backup of your teams as a JSON file">
+            <Download size={16} /> Backup
+          </button>
+          <button className="btn btn-ghost" onClick={() => fileInputRef.current?.click()} title="Restore teams from a backup JSON file">
+            <Upload size={16} /> Restore
+          </button>
+          <button className="btn btn-ghost" onClick={() => setShowCodeImport(true)} title="Add a team from a shared code">
+            <ClipboardList size={16} /> Enter Code
+          </button>
+          <input ref={fileInputRef} type="file" accept="application/json" style={{ display: "none" }} onChange={importTeams} />
+        </div>
       </div>
+      {backupMsg && <div className="backup-msg">{backupMsg}</div>}
+      {showCodeImport && (
+        <Modal title="Add a team from a code" onClose={() => setShowCodeImport(false)}>
+          <p className="muted-p">Paste a team code someone shared with you to add an exact copy of their team.</p>
+          <textarea
+            className="inp code-textarea"
+            value={codeInput}
+            onChange={(e) => { setCodeInput(e.target.value); setCodeErr(""); }}
+            placeholder="Paste team code here…"
+          />
+          {codeErr && <p style={{ color: "var(--red)", marginTop: 8 }}>{codeErr}</p>}
+          <div className="modal-actions">
+            <button className="btn btn-amber" onClick={importFromCode} disabled={!codeInput.trim()}>Add Team</button>
+          </div>
+        </Modal>
+      )}
       <div className="teams-cta">
         <button className="btn btn-lg btn-amber btn-cta" onClick={() => setShowLibrary(true)}><ScrollText size={20} /> Killteam Library</button>
         <button className="btn btn-lg btn-amber btn-cta" onClick={() => { setShowRules(false); setShowJointOps(false); }}><Users size={20} /> Your Kill Teams</button>
@@ -479,6 +593,7 @@ function TeamsView({ teams, setTeams }) {
               <span className="chip"><Zap size={13} /> {t.cpStart} CP</span>
               <ChevronRight size={18} className="muted" />
               <TeamRulesLink team={t} iconOnly />
+              <ShareTeamButton team={t} iconOnly />
               <button
                 className="icon-btn danger"
                 onClick={() => setTeams(teams.filter((x) => x.id !== t.id))}
@@ -541,21 +656,83 @@ function getRulesPdfUrl(team) {
   return lib?.rulesPdf || null;
 }
 
-function TeamRulesLink({ team, iconOnly = false }) {
+function TeamRulesLink({ team, iconOnly = false, block = false }) {
+  const [open, setOpen] = useState(false);
   const url = getRulesPdfUrl(team);
   if (!url) return null;
+  const fullUrl = withBase(url);
   const filename = `${(team.name || "Team").replace(/[\\/:*?"<>|]/g, "").trim()} Rules.pdf`;
   return (
-    <a
-      className={iconOnly ? "icon-btn" : "btn btn-amber"}
-      href={withBase(url)}
-      download={filename}
-      aria-label="Download team rules PDF"
-      title="Download team rules PDF"
-    >
-      <Download size={16} />
-      {!iconOnly && <span>Team Rules</span>}
-    </a>
+    <>
+      <button
+        type="button"
+        className={block ? "res-block rules-inline-btn" : iconOnly ? "icon-btn" : "btn btn-amber"}
+        onClick={() => setOpen(true)}
+        aria-label="View team rules"
+        title="View team rules"
+      >
+        <ScrollText size={block ? 26 : 16} />
+        {block ? <span>Team Rules</span> : !iconOnly && <span>Team Rules</span>}
+      </button>
+      {open && (
+        <Modal title={`${team.name || "Team"} Rules`} onClose={() => setOpen(false)} wide>
+          <a className="pdf-download-link" href={fullUrl} download={filename}>
+            <Download size={14} /> Download PDF
+          </a>
+          <iframe className="pdf-frame" src={fullUrl} title={`${team.name || "Team"} rules`} />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function ShareTeamButton({ team, iconOnly = false }) {
+  const [showCode, setShowCode] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const doShare = async () => {
+    const code = encodeTeamCode(team);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${team.name || "Kill Team"} — team code`, text: code });
+        return;
+      } catch {
+        // user cancelled the native share sheet, or it's unsupported here — fall back to copy
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setShowCode(true);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className={iconOnly ? "icon-btn" : "btn btn-ghost"}
+        onClick={doShare}
+        aria-label="Share this team as a code"
+        title="Share this team as a code"
+      >
+        <Share2 size={16} />
+        {!iconOnly && <span>{copied ? "Copied!" : "Share Team"}</span>}
+      </button>
+      {showCode && (
+        <Modal title={`Share "${team.name || "Team"}"`} onClose={() => setShowCode(false)}>
+          <p className="muted-p">Copy this code and send it to someone. They can paste it into "Enter Code" to get an exact copy of this team.</p>
+          <textarea
+            className="inp code-textarea"
+            readOnly
+            value={encodeTeamCode(team)}
+            onFocus={(e) => e.target.select()}
+          />
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -803,7 +980,10 @@ function TeamEditor({ team, onChange, onBack }) {
           <span className="field-lbl">Starting command points</span>
           <Stepper value={team.cpStart} onChange={(v) => set({ cpStart: v })} min={0} max={20} />
         </div>
-        <TeamRulesLink team={team} />
+        <div className="edit-headline-actions">
+          <TeamRulesLink team={team} />
+          <ShareTeamButton team={team} />
+        </div>
       </div>
 
       <div className="seg">
@@ -2223,6 +2403,7 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
           <ScrollText size={26} />
           <span>Rules</span>
         </button>
+        <TeamRulesLink team={{ name: side.teamName, killteamId: side.killteamId }} block />
         <button className={"res-block rules-inline-btn" + (sideNotesOpen ? " on" : "")} onClick={() => setSideNotesOpen(v => !v)}>
           <Pencil size={26} />
           <span>Notes</span>
@@ -2936,7 +3117,18 @@ export default function App() {
   useEffect(() => {
     (async () => {
       const t = await store.load("kt:teams", null);
-      setTeams(migrateWeaponFields(t || []));
+      let migrated;
+      try {
+        migrated = migrateWeaponFields(t || []);
+        if (t && t.length > 0 && migrated.length === 0) {
+          console.error("Team migration produced no teams from non-empty saved data; keeping originals to avoid data loss.");
+          migrated = t;
+        }
+      } catch (e) {
+        console.error("Team migration failed; keeping raw saved teams to avoid data loss:", e);
+        migrated = t || [];
+      }
+      setTeams(migrated);
       const initGameId = new URLSearchParams(window.location.search).get("game") || localStorage.getItem("kt:gameId");
       if (initGameId) {
         setView("play");
@@ -2976,7 +3168,7 @@ export default function App() {
 
   const [battleBlock, setBattleBlock] = useState(null);
 
-  if (!loaded) return <ErrorBoundary><div className="boot"><img src={withBase("/firemark.png")} className="boot-mark" alt="KT" /><span>Loading cogitator…</span></div></ErrorBoundary>;
+  if (!loaded) return null;
 
   return (
     <ErrorBoundary>
@@ -3081,7 +3273,6 @@ const CSS = `
 *{box-sizing:border-box;margin:0;padding:0}
 .app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font-family:var(--body);font-size:18px;-webkit-font-smoothing:antialiased}
 .app-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:12px}
-.boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);color:var(--muted);font-family:var(--body)}
 .boot-mark{width:54px;height:54px;object-fit:contain;display:block}
 
 
@@ -3108,6 +3299,9 @@ const CSS = `
 /* generic views */
 .view{padding:18px 16px 8px}
 .view-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px;gap:10px}
+.teams-backup-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.teams-backup-actions .btn{padding:6px 10px;font-size:13px}
+.backup-msg{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);color:var(--text);font-size:14px;padding:8px 12px;border-radius:2px;margin:-10px 0 16px}
 .eyebrow{font-family:var(--display);font-size:15px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);font-weight:600}
 .view-head h2,.edit-headline h2{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:.5px;line-height:1.1}
 .muted{color:var(--muted)} .muted-p{color:var(--muted);font-size:16px;line-height:1.5;margin-bottom:6px}
@@ -3141,7 +3335,8 @@ const CSS = `
 .headline-input{font-family:var(--display);font-weight:700;font-size:27px;letter-spacing:.5px}
 .sub-input{color:var(--muted);font-size:16px;margin-top:4px}
 .cp-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
-.edit-headline .btn{margin-top:14px}
+.edit-headline-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.code-textarea{width:100%;min-height:130px;margin-top:10px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:12px;padding:10px;border-radius:2px;resize:vertical}
 
 .seg{display:flex;gap:0;border:1px solid var(--line);border-radius:2px;overflow:hidden;margin-bottom:16px}
 .seg-btn{flex:1;background:var(--panel);border:none;color:var(--muted);padding:9px;font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;border-right:1px solid var(--line)}
@@ -3198,6 +3393,10 @@ select.inp{appearance:none}
 .modal-head h3{font-family:var(--display);font-weight:700;font-size:21px;letter-spacing:.5px}
 .modal-body{padding:16px}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.modal-wide{max-width:900px}
+.modal-wide .modal-body{display:flex;flex-direction:column;gap:8px;height:82vh;padding:12px}
+.pdf-download-link{display:inline-flex;align-items:center;gap:6px;align-self:flex-end;color:var(--amber);font-size:13px;text-decoration:none;flex-shrink:0}
+.pdf-frame{flex:1;width:100%;border:1px solid var(--line);border-radius:2px;background:#fff}
 .icon-btn{background:var(--panel2);border:1px solid var(--line);color:var(--muted);width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:2px;flex-shrink:0}
 .icon-btn.danger:active{background:var(--red);color:#fff;border-color:var(--red)}
 .icon-btn.ghost{background:none;color:var(--muted)}
