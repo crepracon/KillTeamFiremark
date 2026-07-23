@@ -46,7 +46,7 @@ function isSequentialNumericObject(obj) {
   );
 }
 
-function deepNormalize(val) {
+export function deepNormalize(val) {
   if (val === null || val === undefined) return val;
   if (typeof val !== "object") return val;
   if (Array.isArray(val)) return val.map(deepNormalize);

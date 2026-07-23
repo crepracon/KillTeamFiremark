@@ -6,7 +6,7 @@ import {
   Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download, Upload, Share2,
 } from "lucide-react";
 import { get as idbGet, set as idbSet } from "idb-keyval";
-import { db, getPlayerId, generateGameCode, normalizeGame } from "./firebase.js";
+import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize } from "./firebase.js";
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
 import tacopsData from "./data/tacops.json";
@@ -52,6 +52,30 @@ function decodeTeamCode(code) {
   const team = JSON.parse(json);
   if (!team || typeof team !== "object" || !Array.isArray(team.operatives)) throw new Error("Invalid team code");
   return team;
+}
+
+const SHORT_CODE_RX = /^[A-Za-z0-9]{4,10}$/;
+
+// Uploads the team to Firebase under a short random code (same scheme as
+// the live-game join codes) so it can be shared as a few characters
+// instead of the whole team blob. Throws if the write fails (e.g. DB
+// rules reject the path) — callers should fall back to encodeTeamCode.
+async function uploadTeamCode(team) {
+  const code = generateGameCode();
+  await fbSet(fbRef(db, `sharedTeams/${code}`), team);
+  return code;
+}
+
+async function resolveTeamCode(input) {
+  const trimmed = input.trim();
+  if (!trimmed.startsWith(TEAM_CODE_PREFIX) && SHORT_CODE_RX.test(trimmed)) {
+    const snapshot = await fbGet(fbRef(db, `sharedTeams/${trimmed.toUpperCase()}`));
+    if (!snapshot.exists()) throw new Error("Code not found");
+    const team = deepNormalize(snapshot.val());
+    if (!team || typeof team !== "object" || !Array.isArray(team.operatives)) throw new Error("Invalid shared team");
+    return team;
+  }
+  return decodeTeamCode(trimmed);
 }
 
 function cloneTeamFresh(team) {
@@ -423,6 +447,7 @@ function TeamsView({ teams, setTeams }) {
   const [showCodeImport, setShowCodeImport] = useState(false);
   const [codeInput, setCodeInput] = useState("");
   const [codeErr, setCodeErr] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
 
   const flashBackupMsg = (msg) => {
     setBackupMsg(msg);
@@ -461,9 +486,10 @@ function TeamsView({ teams, setTeams }) {
     e.target.value = "";
   };
 
-  const importFromCode = () => {
+  const importFromCode = async () => {
+    setCodeBusy(true);
     try {
-      const decoded = decodeTeamCode(codeInput);
+      const decoded = await resolveTeamCode(codeInput);
       const fresh = cloneTeamFresh(decoded);
       setTeams((prev) => [...prev, fresh]);
       setShowCodeImport(false);
@@ -471,8 +497,9 @@ function TeamsView({ teams, setTeams }) {
       setCodeErr("");
       flashBackupMsg(`Added "${fresh.name || "team"}" from code.`);
     } catch {
-      setCodeErr("That doesn't look like a valid Kill Team code.");
+      setCodeErr("That code wasn't found — double check it and try again.");
     }
+    setCodeBusy(false);
   };
 
   const addFromLibrary = (libTeam) => {
@@ -542,16 +569,19 @@ function TeamsView({ teams, setTeams }) {
       {backupMsg && <div className="backup-msg">{backupMsg}</div>}
       {showCodeImport && (
         <Modal title="Add a team from a code" onClose={() => setShowCodeImport(false)}>
-          <p className="muted-p">Paste a team code someone shared with you to add an exact copy of their team.</p>
-          <textarea
-            className="inp code-textarea"
+          <p className="muted-p">Enter the code someone shared with you to add an exact copy of their team.</p>
+          <input
+            className="inp code-short"
             value={codeInput}
             onChange={(e) => { setCodeInput(e.target.value); setCodeErr(""); }}
-            placeholder="Paste team code here…"
+            placeholder="AB3D9F"
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
           />
           {codeErr && <p style={{ color: "var(--red)", marginTop: 8 }}>{codeErr}</p>}
           <div className="modal-actions">
-            <button className="btn btn-amber" onClick={importFromCode} disabled={!codeInput.trim()}>Add Team</button>
+            <button className="btn btn-amber" onClick={importFromCode} disabled={!codeInput.trim() || codeBusy}>{codeBusy ? "Looking up…" : "Add Team"}</button>
           </div>
         </Modal>
       )}
@@ -687,14 +717,27 @@ function TeamRulesLink({ team, iconOnly = false, block = false }) {
 }
 
 function ShareTeamButton({ team, iconOnly = false }) {
-  const [showCode, setShowCode] = useState(false);
+  const [showCode, setShowCode] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const doShare = async () => {
-    const code = encodeTeamCode(team);
+    setSharing(true);
+    let code, short;
+    try {
+      code = await uploadTeamCode(team);
+      short = true;
+    } catch (e) {
+      console.error("Short-code upload failed, falling back to full code:", e);
+      code = encodeTeamCode(team);
+      short = false;
+    }
+    setSharing(false);
+
+    const shareText = short ? `Kill Team code: ${code}` : code;
     if (navigator.share) {
       try {
-        await navigator.share({ title: `${team.name || "Kill Team"} — team code`, text: code });
+        await navigator.share({ title: `${team.name || "Kill Team"} — team code`, text: shareText });
         return;
       } catch {
         // user cancelled the native share sheet, or it's unsupported here — fall back to copy
@@ -705,7 +748,7 @@ function ShareTeamButton({ team, iconOnly = false }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      setShowCode(true);
+      setShowCode(code);
     }
   };
 
@@ -715,19 +758,20 @@ function ShareTeamButton({ team, iconOnly = false }) {
         type="button"
         className={iconOnly ? "icon-btn" : "btn btn-ghost"}
         onClick={doShare}
+        disabled={sharing}
         aria-label="Share this team as a code"
         title="Share this team as a code"
       >
         <Share2 size={16} />
-        {!iconOnly && <span>{copied ? "Copied!" : "Share Team"}</span>}
+        {!iconOnly && <span>{sharing ? "Generating…" : copied ? "Copied!" : "Share Team"}</span>}
       </button>
       {showCode && (
-        <Modal title={`Share "${team.name || "Team"}"`} onClose={() => setShowCode(false)}>
+        <Modal title={`Share "${team.name || "Team"}"`} onClose={() => setShowCode(null)}>
           <p className="muted-p">Copy this code and send it to someone. They can paste it into "Enter Code" to get an exact copy of this team.</p>
           <textarea
-            className="inp code-textarea"
+            className={"inp" + (showCode.length <= 10 ? " code-short" : " code-textarea")}
             readOnly
-            value={encodeTeamCode(team)}
+            value={showCode}
             onFocus={(e) => e.target.select()}
           />
         </Modal>
@@ -1208,6 +1252,10 @@ function RulesView() {
     <div className="rules-view">
       <div className="rules-accordion">
 
+        <AccordionItem title="Team Rules" isOpen={io("teamrules")} onToggle={() => toggle("teamrules")}>
+          <TeamRulesList />
+        </AccordionItem>
+
         <AccordionItem title="Battle Sequence" isOpen={io("sequence")} onToggle={() => toggle("sequence")}>
           <div className="rules-steps">
             {[
@@ -1384,6 +1432,42 @@ function RulesView() {
           </div>
         </AccordionItem>
 
+      </div>
+    </div>
+  );
+}
+
+function TeamRulesList() {
+  const [search, setSearch] = useState("");
+  const q = search.toLowerCase();
+  const filtered = q
+    ? libraryTeams.filter((t) => t.name.toLowerCase().includes(q) || t.faction.toLowerCase().includes(q))
+    : libraryTeams;
+
+  return (
+    <div>
+      <input
+        className="inp lib-search"
+        placeholder="Search by name or faction…"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <div className="lib-list">
+        {filtered.map((t) => (
+          <div key={t.id} className="lib-row">
+            <div className="lib-row-head">
+              <div className="lib-row-info" style={{ cursor: "default" }}>
+                <div className="lib-row-name">
+                  {t.name}
+                  <span className="lib-faction-tag">{t.faction}</span>
+                </div>
+              </div>
+              {getRulesPdfUrl(t)
+                ? <TeamRulesLink team={t} iconOnly />
+                : <span className="rules-muted" style={{ padding: "0 12px", fontSize: 13 }}>No PDF</span>}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -3336,7 +3420,6 @@ const CSS = `
 .sub-input{color:var(--muted);font-size:16px;margin-top:4px}
 .cp-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
 .edit-headline-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
-.code-textarea{width:100%;min-height:130px;margin-top:10px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-family:var(--mono);font-size:12px;padding:10px;border-radius:2px;resize:vertical}
 
 .seg{display:flex;gap:0;border:1px solid var(--line);border-radius:2px;overflow:hidden;margin-bottom:16px}
 .seg-btn{flex:1;background:var(--panel);border:none;color:var(--muted);padding:9px;font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;border-right:1px solid var(--line)}
@@ -3365,6 +3448,8 @@ const CSS = `
 .inp{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--text);padding:8px 10px;font-family:var(--body);font-size:16px;outline:none;border-radius:2px}
 .inp:focus{border-color:var(--amber)}
 .inp.tiny{width:46px;text-align:center;padding:8px 4px} .inp.small{width:64px;padding:8px 6px} .inp.grow{flex:1}
+.code-textarea{min-height:130px;margin-top:10px;background:var(--panel);font-family:var(--mono);font-size:12px;padding:10px;resize:vertical}
+.code-short{margin-top:10px;background:var(--panel);color:var(--amber);font-family:var(--mono);font-size:32px;font-weight:700;letter-spacing:6px;text-align:center;padding:16px 10px;resize:none}
 textarea.inp{resize:vertical;font-size:15px}
 .desc-display{font-size:14px;color:var(--muted);line-height:1.5;padding:6px 8px;background:var(--bg);border:1px solid var(--line);border-radius:2px}
 .mod-hl{color:var(--gold);font-weight:700}
