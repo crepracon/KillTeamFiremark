@@ -3,7 +3,7 @@ import {
   Plus, Minus, Trash2, X, Check, ChevronLeft, ChevronRight,
   Shield, Swords, Skull, Play, RotateCcw, Users, Crosshair, Target,
   Zap, Flag, Pencil, ArrowLeft, Footprints, Package, ScrollText, Copy, Search,
-  Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download, Upload, Share2,
+  Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download, Upload, Share2, Undo2,
 } from "lucide-react";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize } from "./firebase.js";
@@ -1041,7 +1041,7 @@ function TeamEditor({ team, onChange, onBack }) {
           {team.operatives.map((o) => (
             <div key={o.id} className="op-edit-row">
               <button className="op-edit-main" onClick={() => setOpEdit(o)}>
-                <div className="op-edit-name">{o.name || "Unnamed"} <span className="role-tag">{o.role}</span></div>
+                <div className="op-edit-name">{o.name || "Unnamed"} {o.role && <span className="role-tag">{o.role}</span>}</div>
                 <div className="statline">
                   <span><b>APL</b> {o.apl}</span>
                   <span><b>MOVE</b> {o.move}"</span>
@@ -1080,8 +1080,21 @@ function TeamEditor({ team, onChange, onBack }) {
 
 function OperativeEditor({ op, onSave, onClose }) {
   const [d, setD] = useState(op);
+  const [removedWeapon, setRemovedWeapon] = useState(null);
   const set = (p) => setD({ ...d, ...p });
   const setW = (i, p) => set({ weapons: d.weapons.map((w, j) => (j === i ? { ...w, ...p } : w)) });
+
+  const removeWeapon = (i) => {
+    setRemovedWeapon({ weapon: d.weapons[i], index: i });
+    set({ weapons: d.weapons.filter((_, j) => j !== i) });
+  };
+  const undoRemoveWeapon = () => {
+    if (!removedWeapon) return;
+    const weapons = d.weapons.slice();
+    weapons.splice(Math.min(removedWeapon.index, weapons.length), 0, removedWeapon.weapon);
+    set({ weapons });
+    setRemovedWeapon(null);
+  };
 
   return (
     <Modal title={op.name ? "Edit operative" : "New operative"} onClose={onClose} wide>
@@ -1103,12 +1116,19 @@ function OperativeEditor({ op, onSave, onClose }) {
           <input className="inp tiny" placeholder="A" value={w.atk} onChange={(e) => setW(i, { atk: e.target.value })} />
           <input className="inp tiny" placeholder="Hit" value={w.skill} onChange={(e) => setW(i, { skill: e.target.value })} />
           <input className="inp small" placeholder="Dmg" value={w.dmg} onChange={(e) => setW(i, { dmg: e.target.value })} />
-          <button className="icon-btn danger" onClick={() => set({ weapons: d.weapons.filter((_, j) => j !== i) })}><X size={15} /></button>
+          <button className="icon-btn danger" onClick={() => removeWeapon(i)}><X size={15} /></button>
         </div>
       ))}
-      <button className="add-row sm" onClick={() => set({ weapons: [...d.weapons, { id: uid(), name: "", atk: "", skill: "", dmg: "" }] })}>
-        <Plus size={15} /> Add weapon
-      </button>
+      <div className="weap-row-actions">
+        <button className="add-row sm" onClick={() => { setRemovedWeapon(null); set({ weapons: [...d.weapons, { id: uid(), name: "", atk: "", skill: "", dmg: "" }] }); }}>
+          <Plus size={15} /> Add weapon
+        </button>
+        {removedWeapon && (
+          <button className="btn btn-ghost sm" onClick={undoRemoveWeapon}>
+            <Undo2 size={15} /> Undo remove "{removedWeapon.weapon.name || "weapon"}"
+          </button>
+        )}
+      </div>
 
       <Field label="Notes / abilities">
         <textarea className="inp" rows={2} value={d.notes} onChange={(e) => set({ notes: e.target.value })} />
@@ -3437,6 +3457,9 @@ const CSS = `
 .add-row{display:flex;align-items:center;justify-content:center;gap:6px;background:none;border:1px dashed var(--line2);color:var(--muted);padding:11px;cursor:pointer;font-family:var(--display);font-weight:600;letter-spacing:1px;text-transform:uppercase;font-size:14px;border-radius:2px}
 .add-row.sm{padding:8px;font-size:13px}
 .add-row:active{background:var(--panel)}
+.weap-row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.weap-row-actions .add-row{flex:1}
+.btn.sm{padding:6px 10px;font-size:13px}
 
 .card-soft{background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:2px;display:flex;flex-direction:column;gap:8px}
 .equip-card{opacity:.55;transition:opacity .15s,border-color .15s}
