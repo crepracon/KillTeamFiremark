@@ -9,7 +9,7 @@ Fetched: 2026-12-02
 
 - **Exodite Dragon Masters** (AEL-EXO)
 
-## Changed (25 of 48 matched teams)
+## Changed (23 of 48 matched teams)
 
 ### Battleclade (IMP-BC)
 
@@ -19,11 +19,6 @@ Fetched: 2026-12-02
 ### Brood Brothers (TYR-BBRO)
 
   - **Magus** — Telepathic Overload: text updated
-
-### Canoptek Circle (NEC-CAN)
-
-  - **Geomancer** — Obelisk Node Control: text updated
-  - **Canoptek Tomb Crawler** — *Dimensional Banishment: text updated
 
 ### Deathwatch (IMP-DW)
 
@@ -128,17 +123,6 @@ Fetched: 2026-12-02
   - **Plague Marine Bombardier** — *Toxic: text updated
   - **Plague Marine Warrior** — *Toxic: text updated
   - ploy changed: Lumbering Death
-
-### Raveners (TYR-RAV)
-
-  - **Ravener Prime**: Wounds 21 -> 19
-  - **Ravener Felltalon**: Wounds 20 -> 18
-  - **Ravener Felltalon** — Toxic Lunge: text updated
-  - **Ravener Tremorscythe**: Wounds 20 -> 18
-  - **Ravener Venomspitter**: Wounds 20 -> 18
-  - **Ravener Warrior**: Wounds 20 -> 18
-  - **Ravener Wrecker**: Wounds 20 -> 18
-  - ploy changed: Whipcord Emergence
 
 ### Spectre Squad (IMP-SPECT)
 
