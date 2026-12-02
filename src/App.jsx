@@ -366,7 +366,7 @@ const KT_ID_MAP = {
   "Blooded":"CHAOS-BLD","Brood Brothers":"TYR-BBRO","Canoptek Circle":"NEC-CAN",
   "Celestian Insidiants":"IMP-CI","Chaos Cult":"CHAOS-CULT","Corsair Voidscarred":"AEL-COR",
   "Death Korps":"IMP-DKK","Deathwatch":"IMP-DW","Elucidian Starstriders":"IMP-ESS",
-  "Exaction Squad":"IMP-AES","Farstalker Kinband":"TAU-FSKB","Fellgor Ravagers":"CHAOS-FELL",
+  "Exaction Squad":"IMP-AES","Exodite Dragon Masters":"AEL-EXO","Farstalker Kinband":"TAU-FSKB","Fellgor Ravagers":"CHAOS-FELL",
   "Gellerpox Infected":"CHAOS-GPI","Goremongers":"CHAOS-GORE","Hand Of The Archon":"AEL-HOTA",
   "Hearthkyn Salvagers":"VOT-HKS","Hernkyn Yaegirs":"VOT-HKY","Hierotek Circle":"NEC-HIER",
   "Hunter Clade":"IMP-HC","Imperial Navy Breachers":"IMP-INB","Inquisitorial Agents":"IMP-INQ",
@@ -1670,6 +1670,24 @@ function AccordionItem({ title, isOpen, onToggle, children }) {
   );
 }
 
+const DATA_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function formatDataMonth(dateStr) {
+  const m = /^(\d{4})-(\d{2})/.exec(dateStr || "");
+  if (!m) return dateStr || "";
+  const mon = DATA_MONTH_NAMES[parseInt(m[2], 10) - 1] || m[2];
+  return `${mon} ${m[1]}`;
+}
+
+function DataCredit() {
+  return (
+    <div className="data-credit">
+      Team data from KTDash by Vincent Josset (
+      <a href="https://ktdash.app" target="_blank" rel="noreferrer">ktdash.app</a>
+      ) &middot; Rules data: {formatDataMonth(ktMeta.dataVersion)}
+    </div>
+  );
+}
+
 function RulesView() {
   const [open, setOpen] = useState(new Set());
   const toggle = (k) => setOpen((prev) => {
@@ -1682,6 +1700,7 @@ function RulesView() {
 
   return (
     <div className="rules-view">
+      <DataCredit />
       <div className="rules-accordion">
 
         <AccordionItem title="Team Rules" isOpen={io("teamrules")} onToggle={() => toggle("teamrules")}>
@@ -2018,6 +2037,8 @@ function LibraryView({ onAdd, onBack, onYourTeams, onRules, onJointOps }) {
         <button className="btn btn-lg btn-amber btn-cta" onClick={onRules}><ScrollText size={20} /> Rules</button>
         <button className="btn btn-lg btn-amber btn-cta" onClick={onJointOps}><Users size={20} /> Joint Ops</button>
       </div>
+
+      <DataCredit />
 
       <input
         className="inp lib-search"
@@ -3848,6 +3869,8 @@ const CSS = `
 .review-actions{display:flex;gap:10px;margin-top:10px}
 .review-actions .btn{flex:1;justify-content:center}
 .review-footnote{font-size:13px;margin-top:10px}
+.data-credit{font-size:12px;color:var(--muted2);margin:2px 0 14px}
+.data-credit a{color:var(--muted);text-decoration:underline}
 .eyebrow{font-family:var(--display);font-size:15px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);font-weight:600}
 .view-head h2,.edit-headline h2{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:.5px;line-height:1.1}
 .muted{color:var(--muted)} .muted-p{color:var(--muted);font-size:16px;line-height:1.5;margin-bottom:6px}
