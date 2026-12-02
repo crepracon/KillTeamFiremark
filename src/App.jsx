@@ -13,6 +13,9 @@ import tacopsData from "./data/tacops.json";
 import archetypesMap from "./data/kt24_archetypes.json";
 import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
+import ktMeta from "./data/kt24_meta.json";
+import baselineFingerprints from "./data/kt24_fingerprints_base.json";
+import { fingerprintTeam, teamContentHash } from "./lib/fingerprint.js";
 
 /* ------------------------------------------------------------------ */
 /* storage                                                            */
@@ -34,6 +37,32 @@ const store = {
     }
   },
 };
+
+// Safety-net snapshots of kt:teams, taken before any migration or
+// "Apply update" so a bad migration/update can always be rolled back.
+// Keeps the last 5. Never read by anything except the "Restore previous
+// version" UI — it has no effect on normal app behaviour.
+const TEAMS_SNAPSHOT_KEY = "kt:teamsBackups";
+const MAX_TEAM_SNAPSHOTS = 5;
+
+async function pushTeamsSnapshot(teams) {
+  if (!teams || teams.length === 0) return;
+  try {
+    const existing = (await store.load(TEAMS_SNAPSHOT_KEY, [])) || [];
+    const next = [{ ts: new Date().toISOString(), teams }, ...existing].slice(0, MAX_TEAM_SNAPSHOTS);
+    await store.save(TEAMS_SNAPSHOT_KEY, next);
+  } catch (e) {
+    console.error("snapshot failed", e);
+  }
+}
+
+async function loadTeamsSnapshots() {
+  try {
+    return (await store.load(TEAMS_SNAPSHOT_KEY, [])) || [];
+  } catch {
+    return [];
+  }
+}
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -352,6 +381,227 @@ const KT_ID_MAP = {
 };
 
 /* ------------------------------------------------------------------ */
+/* rules-version fingerprinting                                      */
+/* ------------------------------------------------------------------ */
+// Bump this whenever a new one-time migration step is added below in
+// runSchemaMigrations(). Existing installs run every step with an
+// index >= their stored kt:schemaVersion, then save the new version —
+// so each step only ever runs once per device.
+const SCHEMA_VERSION = 1;
+
+// killteamId -> { teamFp, opFps } for the CURRENT library data, computed
+// once at module load (libraryTeams is a static import, so this never
+// goes stale within a session).
+const LIBRARY_FP_BY_KTID = {};
+for (const lt of libraryTeams) {
+  const ktid = KT_ID_MAP[lt.name] || lt.id;
+  if (ktid) LIBRARY_FP_BY_KTID[ktid] = fingerprintTeam(lt);
+}
+
+function libraryTeamByKtId(ktid) {
+  return libraryTeams.find((l) => (KT_ID_MAP[l.name] || l.id) === ktid) || null;
+}
+
+// A team is flagged once it has a source stamp AND the current library
+// fingerprint for that killteamId no longer matches it. Teams with no
+// source (homebrew, or never matched a library team) are never flagged.
+function isTeamFlagged(team) {
+  if (!team?.source?.killteamId) return false;
+  const current = LIBRARY_FP_BY_KTID[team.source.killteamId];
+  if (!current) return false;
+  return current.teamFp !== team.source.teamFp;
+}
+
+// Builds the `source` stamp for a team freshly added from the library.
+function makeSourceStamp(killteamId, libTeam) {
+  const { teamFp, opFps } = fingerprintTeam(libTeam);
+  return { killteamId, dataVersion: ktMeta.dataVersion, teamFp, opFps };
+}
+
+// One-time migration: give existing teams that predate the `source`
+// stamp a baseline stamp, matched on killteamId + operative
+// libraryName against the May 31 2026 baseline snapshot (NOT whatever
+// the live library happens to contain right now — that could already
+// be a newer dataset by the time this runs). Teams that don't match a
+// baseline team are left unstamped and are never flagged.
+function stampSourceFromBaseline(team) {
+  if (team.source) return team; // never overwrite an existing stamp
+  let killteamId = team.killteamId || KT_ID_MAP[team.name] || null;
+  if (!killteamId) {
+    // Only try a fuzzy name match as part of this one-time step —
+    // never on every load.
+    const fuzzyName = Object.keys(KT_ID_MAP).find((k) => team.name && team.name.includes(k));
+    if (fuzzyName) killteamId = KT_ID_MAP[fuzzyName];
+  }
+  if (!killteamId) return team; // no fill possible, leave untouched
+  const baseline = baselineFingerprints.teams[killteamId];
+  let next = team;
+  if (!next.killteamId) next = { ...next, killteamId };
+  if (!baseline) return next;
+  const opFps = {};
+  for (const op of next.operatives || []) {
+    const key = op.libraryName || op.name;
+    if (key && baseline.opFps[key] !== undefined) opFps[key] = baseline.opFps[key];
+  }
+  return {
+    ...next,
+    source: {
+      killteamId,
+      dataVersion: baselineFingerprints.dataVersion,
+      teamFp: baseline.teamFp,
+      opFps,
+    },
+  };
+}
+
+// Ordered list of one-time migration steps. Each step may ONLY fill in
+// missing fields — never rename an operative, never re-add a removed
+// weapon/ability, never overwrite a non-empty value.
+const SCHEMA_MIGRATIONS = [
+  // v0 -> v1: stamp pre-existing teams with their baseline source fingerprint.
+  (teams) => teams.map(stampSourceFromBaseline),
+];
+
+function runSchemaMigrations(teams, fromVersion) {
+  let next = teams;
+  for (let v = fromVersion; v < SCHEMA_VERSION; v++) {
+    const step = SCHEMA_MIGRATIONS[v];
+    if (step) next = step(next);
+  }
+  return next;
+}
+
+// --- Review-screen diff + update helpers -----------------------------
+
+function fieldsDiffer(a, b) {
+  return String(a ?? "") !== String(b ?? "");
+}
+
+// Compares one of my operatives against its current library counterpart
+// and returns a plain-language list of what changed (stats, weapons I
+// still have, abilities) plus any abilities/weapons the library added
+// or removed, purely for display on the Review screen.
+function diffOperative(myOp, libOp) {
+  if (!libOp) return { notInCurrentRules: true, changes: [] };
+  const changes = [];
+  const statLabels = { apl: "APL", move: "Move", save: "Save", wounds: "Wounds" };
+  for (const [key, label] of Object.entries(statLabels)) {
+    if (fieldsDiffer(myOp[key], libOp[key])) {
+      changes.push({ kind: "stat", label, from: myOp[key], to: libOp[key] });
+    }
+  }
+  for (const w of myOp.weapons || []) {
+    const libW = (libOp.weapons || []).find((lw) => lw.name === w.name);
+    if (!libW) continue; // weapon no longer exists in current rules; shown separately below
+    const wChanges = [];
+    if (fieldsDiffer(w.atk, libW.atk)) wChanges.push(`ATK ${w.atk} → ${libW.atk}`);
+    if (fieldsDiffer(w.skill, libW.skill)) wChanges.push(`HIT ${w.skill} → ${libW.skill}`);
+    if (fieldsDiffer(w.dmg, libW.dmg)) wChanges.push(`DMG ${w.dmg} → ${libW.dmg}`);
+    if (fieldsDiffer(w.rules, libW.rules)) wChanges.push(`Rules "${w.rules || "—"}" → "${libW.rules || "—"}"`);
+    if (wChanges.length) changes.push({ kind: "weapon", label: w.name, details: wChanges });
+  }
+  const myAbilityNames = new Set((myOp.abilities || []).map((a) => a.name));
+  for (const a of myOp.abilities || []) {
+    const libA = (libOp.abilities || []).find((la) => la.name === a.name);
+    if (libA && fieldsDiffer(a.text, libA.text)) {
+      changes.push({ kind: "ability", label: a.name, details: ["Text updated"] });
+    } else if (!libA) {
+      changes.push({ kind: "ability-removed", label: a.name });
+    }
+  }
+  for (const a of libOp.abilities || []) {
+    if (!myAbilityNames.has(a.name)) changes.push({ kind: "ability-added", label: a.name });
+  }
+  return { notInCurrentRules: false, changes };
+}
+
+// Full diff of a saved team against its current library counterpart,
+// for the Review screen. Does not mutate anything.
+function diffTeamAgainstLibrary(team, libTeam) {
+  const operatives = (team.operatives || []).map((op) => {
+    const libOp = (libTeam.operatives || []).find((lo) => lo.name === (op.libraryName || op.name));
+    return { name: op.name, ...diffOperative(op, libOp) };
+  });
+  const myPloyNames = new Set((team.ploys || []).map((p) => p.name));
+  const myEquipNames = new Set((team.equipment || []).map((e) => e.name));
+  const ployChanges = [];
+  for (const p of team.ploys || []) {
+    const libP = (libTeam.ploys || []).find((lp) => lp.name === p.name);
+    if (libP && fieldsDiffer(p.text, libP.text)) ployChanges.push({ label: p.name, kind: "changed" });
+  }
+  for (const p of libTeam.ploys || []) {
+    if (!myPloyNames.has(p.name)) ployChanges.push({ label: p.name, kind: "new" });
+  }
+  const equipChanges = [];
+  for (const e of team.equipment || []) {
+    const libE = (libTeam.equipment || []).find((le) => le.name === e.name);
+    if (libE && fieldsDiffer(e.text, libE.text)) equipChanges.push({ label: e.name, kind: "changed" });
+  }
+  for (const e of libTeam.equipment || []) {
+    if (!myEquipNames.has(e.name)) equipChanges.push({ label: e.name, kind: "new" });
+  }
+  return { operatives, ployChanges, equipChanges };
+}
+
+// "Apply update": updates rules fields only (stats, profiles of weapons
+// I still have — matched by name, abilities, ploy/equipment text).
+// Keeps my team name, operative names, notes, and which operatives and
+// weapons I chose. New ploys/equipment from the library are added
+// (equipment starts unselected); mine are never removed. Operative
+// types no longer in the current rules are kept and flagged.
+function applyRulesUpdate(team, libTeam) {
+  const operatives = (team.operatives || []).map((op) => {
+    const libOp = (libTeam.operatives || []).find((lo) => lo.name === (op.libraryName || op.name));
+    if (!libOp) return { ...op, notInCurrentRules: true };
+    const weapons = (op.weapons || []).map((w) => {
+      const libW = (libOp.weapons || []).find((lw) => lw.name === w.name);
+      if (!libW) return w;
+      return { ...w, atk: libW.atk, skill: libW.skill, dmg: libW.dmg, rules: libW.rules, type: libW.type, rc: libW.rc };
+    });
+    return {
+      ...op,
+      apl: libOp.apl, move: libOp.move, save: libOp.save, wounds: libOp.wounds,
+      weapons,
+      abilities: libOp.abilities,
+      notInCurrentRules: false,
+    };
+  });
+  const libPloyByName = {};
+  (libTeam.ploys || []).forEach((p) => { libPloyByName[p.name] = p; });
+  const myPloyNames = new Set((team.ploys || []).map((p) => p.name));
+  const ploys = (team.ploys || []).map((p) => {
+    const libP = libPloyByName[p.name];
+    return libP ? { ...p, type: libP.type, cp: libP.cp, text: libP.text } : p;
+  });
+  const newPloys = (libTeam.ploys || []).filter((p) => !myPloyNames.has(p.name)).map((p) => ({ ...p, id: uid() }));
+
+  const libEquipByName = {};
+  (libTeam.equipment || []).forEach((e) => { libEquipByName[e.name] = e; });
+  const myEquipNames = new Set((team.equipment || []).map((e) => e.name));
+  const equipment = (team.equipment || []).map((e) => {
+    const libE = libEquipByName[e.name];
+    return libE ? { ...e, text: libE.text } : e;
+  });
+  const newEquipment = (libTeam.equipment || []).filter((e) => !myEquipNames.has(e.name)).map((e) => ({ ...e, id: uid(), selected: false }));
+
+  const { teamFp, opFps } = fingerprintTeam(libTeam);
+  return {
+    ...team,
+    operatives,
+    ploys: [...ploys, ...newPloys],
+    equipment: [...equipment, ...newEquipment],
+    source: { ...team.source, killteamId: team.source?.killteamId, dataVersion: ktMeta.dataVersion, teamFp, opFps },
+  };
+}
+
+// "Keep my version": re-stamps with the current library fingerprints so
+// the team stops being flagged, without changing any of my data.
+function restampKeepMine(team, libTeam) {
+  const { teamFp, opFps } = fingerprintTeam(libTeam);
+  return { ...team, source: { ...team.source, dataVersion: ktMeta.dataVersion, teamFp, opFps } };
+}
+
+/* ------------------------------------------------------------------ */
 /* seed data                                                          */
 /* ------------------------------------------------------------------ */
 const seedTeams = () => [
@@ -437,11 +687,14 @@ function Field({ label, children }) {
 /* ------------------------------------------------------------------ */
 /* TEAMS                                                              */
 /* ------------------------------------------------------------------ */
-function TeamsView({ teams, setTeams }) {
+function TeamsView({ teams, setTeams, storagePersisted }) {
   const [editing, setEditing] = useState(null);
+  const [reviewing, setReviewing] = useState(null);
   const [showLibrary, setShowLibrary] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showJointOps, setShowJointOps] = useState(false);
+  const [showSnapshots, setShowSnapshots] = useState(false);
+  const [snapshots, setSnapshots] = useState([]);
   const fileInputRef = useRef(null);
   const [backupMsg, setBackupMsg] = useState("");
   const [showCodeImport, setShowCodeImport] = useState(false);
@@ -475,9 +728,15 @@ function TeamsView({ teams, setTeams }) {
         const parsed = JSON.parse(reader.result);
         const imported = Array.isArray(parsed) ? parsed : parsed.teams;
         if (!Array.isArray(imported)) throw new Error("bad format");
-        const withNewIds = imported.map(cloneTeamFresh);
+        const existingHashes = new Set(teams.map(teamContentHash));
+        const toAdd = imported.filter((t) => !existingHashes.has(teamContentHash(t)));
+        const skipped = imported.length - toAdd.length;
+        const withNewIds = toAdd.map(cloneTeamFresh);
         setTeams((prev) => [...prev, ...withNewIds]);
-        flashBackupMsg(`Restored ${withNewIds.length} team(s) from backup.`);
+        flashBackupMsg(
+          `Restored ${withNewIds.length} team(s) from backup.` +
+          (skipped > 0 ? ` Skipped ${skipped} already in your teams.` : "")
+        );
       } catch {
         flashBackupMsg("Couldn't read that file — make sure it's a Kill Team backup JSON file.");
       }
@@ -503,10 +762,11 @@ function TeamsView({ teams, setTeams }) {
   };
 
   const addFromLibrary = (libTeam) => {
+    const killteamId = KT_ID_MAP[libTeam.name] || libTeam.id;
     const copy = {
       ...libTeam,
       id: uid(),
-      killteamId: KT_ID_MAP[libTeam.name] || libTeam.id,
+      killteamId,
       operatives: libTeam.operatives.map((o) => ({
         ...o, id: uid(),
         libraryName: o.name,
@@ -514,6 +774,7 @@ function TeamsView({ teams, setTeams }) {
       })),
       ploys: libTeam.ploys.map((p) => ({ ...p, id: uid() })),
       equipment: libTeam.equipment.map((e) => ({ ...e, id: uid(), selected: false })),
+      source: makeSourceStamp(killteamId, libTeam),
     };
     setTeams((prev) => [...prev, copy]);
   };
@@ -522,6 +783,35 @@ function TeamsView({ teams, setTeams }) {
     const t = { id: uid(), name: "New Kill Team", faction: "", cpStart: 1, operatives: [], ploys: [], equipment: [] };
     setTeams([...teams, t]);
     setEditing(t.id);
+  };
+
+  const openSnapshots = async () => {
+    setSnapshots(await loadTeamsSnapshots());
+    setShowSnapshots(true);
+  };
+
+  const restoreSnapshot = (snap) => {
+    const when = new Date(snap.ts).toLocaleString();
+    const ok = window.confirm(
+      `Restore the version from ${when}? This replaces your current ${teams.length} team(s) with the ${snap.teams.length} team(s) saved in that snapshot.`
+    );
+    if (!ok) return;
+    setTeams(snap.teams);
+    setShowSnapshots(false);
+    flashBackupMsg(`Restored the version from ${when}.`);
+  };
+
+  const applyRulesUpdateToTeam = async (team, libTeam) => {
+    await pushTeamsSnapshot(teams);
+    const updated = applyRulesUpdate(team, libTeam);
+    setTeams(teams.map((t) => (t.id === updated.id ? updated : t)));
+    setReviewing(null);
+  };
+
+  const keepMyVersionForTeam = (team, libTeam) => {
+    const restamped = restampKeepMine(team, libTeam);
+    setTeams(teams.map((t) => (t.id === restamped.id ? restamped : t)));
+    setReviewing(null);
   };
 
   if (showLibrary) {
@@ -546,6 +836,21 @@ function TeamsView({ teams, setTeams }) {
     );
   }
 
+  if (reviewing) {
+    const team = teams.find((t) => t.id === reviewing);
+    const libTeam = team?.source?.killteamId ? libraryTeamByKtId(team.source.killteamId) : null;
+    if (!team || !libTeam) { setReviewing(null); return null; }
+    return (
+      <TeamReview
+        team={team}
+        libTeam={libTeam}
+        onApply={() => applyRulesUpdateToTeam(team, libTeam)}
+        onKeep={() => keepMyVersionForTeam(team, libTeam)}
+        onBack={() => setReviewing(null)}
+      />
+    );
+  }
+
   return (
     <div className="view">
       <div className="view-head">
@@ -560,13 +865,41 @@ function TeamsView({ teams, setTeams }) {
           <button className="btn btn-ghost" onClick={() => fileInputRef.current?.click()} title="Restore teams from a backup JSON file">
             <Upload size={16} /> Restore
           </button>
+          <button className="btn btn-ghost" onClick={openSnapshots} title="Roll back to an automatic snapshot taken before a migration or rules update">
+            <Undo2 size={16} /> Restore previous version
+          </button>
           <button className="btn btn-ghost" onClick={() => setShowCodeImport(true)} title="Add a team from a shared code">
             <ClipboardList size={16} /> Enter Code
           </button>
           <input ref={fileInputRef} type="file" accept="application/json" style={{ display: "none" }} onChange={importTeams} />
         </div>
       </div>
+      {storagePersisted !== null && (
+        <div className={"storage-status" + (storagePersisted ? " ok" : " warn")}>
+          {storagePersisted
+            ? "Storage protected — your browser won't clear this data to free up space."
+            : "Not protected — keep a backup in case your browser clears storage."}
+        </div>
+      )}
       {backupMsg && <div className="backup-msg">{backupMsg}</div>}
+      {showSnapshots && (
+        <Modal title="Restore previous version" onClose={() => setShowSnapshots(false)}>
+          <p className="muted-p">
+            Automatic snapshots taken just before a migration or a rules "Apply update" changed your teams.
+            Restoring replaces your current teams with the ones in that snapshot.
+          </p>
+          {snapshots.length === 0 && <p className="muted-p">No snapshots yet — none have been needed.</p>}
+          {snapshots.map((snap, i) => (
+            <div key={i} className="snapshot-row">
+              <div>
+                <div className="snapshot-date">{new Date(snap.ts).toLocaleString()}</div>
+                <div className="muted">{snap.teams.length} team(s)</div>
+              </div>
+              <button className="btn btn-ghost" onClick={() => restoreSnapshot(snap)}>Restore</button>
+            </div>
+          ))}
+        </Modal>
+      )}
       {showCodeImport && (
         <Modal title="Add a team from a code" onClose={() => setShowCodeImport(false)}>
           <p className="muted-p">Enter the code someone shared with you to add an exact copy of their team.</p>
@@ -617,6 +950,18 @@ function TeamsView({ teams, setTeams }) {
                   </div>
                 ) : null;
               })()}
+              {isTeamFlagged(t) && (
+                <div
+                  className="badge-rules-updated"
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => { e.stopPropagation(); setReviewing(t.id); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); setReviewing(t.id); } }}
+                  title="The current rules for this team have changed since you built it"
+                >
+                  ⚠ Rules updated — review
+                </div>
+              )}
             </button>
             <div className="team-row-meta">
               <span className="chip"><Users size={13} /> {t.operatives.length}</span>
@@ -635,6 +980,76 @@ function TeamsView({ teams, setTeams }) {
           </div>
         ))}
       </div>}
+    </div>
+  );
+}
+
+// Shows what changed between a saved team and its current library rules,
+// and lets the player either apply the rules update or dismiss it.
+// Never changes anything itself — onApply/onKeep (passed in by TeamsView)
+// do the actual work, including the safety-net snapshot.
+function TeamReview({ team, libTeam, onApply, onKeep, onBack }) {
+  const diff = diffTeamAgainstLibrary(team, libTeam);
+  const anyOpChanges = diff.operatives.some((op) => op.changes.length > 0 || op.notInCurrentRules);
+  const anyChanges = anyOpChanges || diff.ployChanges.length > 0 || diff.equipChanges.length > 0;
+
+  return (
+    <div className="view">
+      <div className="view-head">
+        <button className="btn btn-ghost" onClick={onBack}><ArrowLeft size={16} /> Back</button>
+      </div>
+      <div className="eyebrow">Rules updated</div>
+      <h2>{team.name}</h2>
+      <p className="muted-p">
+        The current rules for {libTeam.name} differ from what this team was built from. Review what changed, then choose how to handle it.
+      </p>
+
+      {diff.operatives.map((op) => (
+        (op.changes.length > 0 || op.notInCurrentRules) && (
+          <div key={op.name} className="review-block">
+            <div className="review-block-head">{op.name}</div>
+            {op.notInCurrentRules ? (
+              <div className="review-line review-removed">This operative type no longer exists in the current rules.</div>
+            ) : op.changes.map((c, i) => (
+              <div key={i} className="review-line">
+                {c.kind === "stat" && <>{c.label}: {String(c.from)} → {String(c.to)}</>}
+                {c.kind === "weapon" && <><b>{c.label}</b>: {c.details.join(", ")}</>}
+                {c.kind === "ability" && <><b>{c.label}</b>: {c.details.join(", ")}</>}
+                {c.kind === "ability-added" && <>New ability available: <b>{c.label}</b></>}
+                {c.kind === "ability-removed" && <>Ability removed from current rules: <b>{c.label}</b></>}
+              </div>
+            ))}
+          </div>
+        )
+      ))}
+
+      {(diff.ployChanges.length > 0 || diff.equipChanges.length > 0) && (
+        <div className="review-block">
+          <div className="review-block-head">Ploys &amp; Equipment</div>
+          {diff.ployChanges.map((p, i) => (
+            <div key={`p${i}`} className="review-line">
+              {p.kind === "new" ? <>New ploy available: <b>{p.label}</b></> : <>Ploy text updated: <b>{p.label}</b></>}
+            </div>
+          ))}
+          {diff.equipChanges.map((eq, i) => (
+            <div key={`e${i}`} className="review-line">
+              {eq.kind === "new" ? <>New equipment available: <b>{eq.label}</b></> : <>Equipment text updated: <b>{eq.label}</b></>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!anyChanges && <p className="muted-p">No rules-affecting differences found — safe to re-stamp.</p>}
+
+      <div className="modal-actions review-actions">
+        <button className="btn btn-ghost" onClick={onKeep}>Keep my version</button>
+        <button className="btn btn-amber" onClick={onApply}>Apply update</button>
+      </div>
+      <p className="muted-p review-footnote">
+        <b>Apply update</b> updates stats, weapons you still have, abilities, and ploy/equipment text (a snapshot
+        of your teams is saved first — undo any time from "Restore previous version"). Your team name, operative
+        names, notes, and selections are kept. <b>Keep my version</b> marks this as reviewed without changing anything.
+      </p>
     </div>
   );
 }
@@ -1050,11 +1465,8 @@ function TeamEditor({ team, onChange, onBack }) {
                 </div>
               </button>
               <button className="icon-btn" onClick={() => {
-                const baseName = (o.name || "Operative").replace(/\s*\(copy\)\s*/gi, "").replace(/\s+\d+$/, "").trim();
-                const sameBase = team.operatives.filter(x => x.name.replace(/\s*\(copy\)\s*/gi, "").replace(/\s+\d+$/, "").trim() === baseName);
-                const dupName = `${baseName} ${sameBase.length + 1}`;
-                const dup = { ...o, id: uid(), name: dupName, weapons: o.weapons.map((w) => ({ ...w, id: uid() })) };
-                set({ operatives: [...team.operatives, dup] });
+                const dup = { ...o, id: uid(), weapons: o.weapons.map((w) => ({ ...w, id: uid() })) };
+                set({ operatives: fixCopyNames([...team.operatives, dup]) });
               }} aria-label="duplicate operative" title="Duplicate">
                 <Copy size={16} />
               </button>
@@ -1882,9 +2294,10 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
 
 function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
   const [mode, setMode] = useState("solo");
+  const reviewedTeams = teams.filter((t) => !isTeamFlagged(t));
   const [players, setPlayers] = useState([
-    { id: uid(), name: "Player 1", teamId: teams[0]?.id || "", group: 0 },
-    { id: uid(), name: "Player 2", teamId: teams[1]?.id || teams[0]?.id || "", group: 1 },
+    { id: uid(), name: "Player 1", teamId: reviewedTeams[0]?.id || "", group: 0 },
+    { id: uid(), name: "Player 2", teamId: reviewedTeams[1]?.id || reviewedTeams[0]?.id || "", group: 1 },
   ]);
   const [joinCode, setJoinCode] = useState("");
   const [joinError, setJoinError] = useState("");
@@ -1893,9 +2306,10 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
 
   const update = (id, patch) => setPlayers((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const addPlayer = () =>
-    setPlayers((ps) => (ps.length >= 6 ? ps : [...ps, { id: uid(), name: `Player ${ps.length + 1}`, teamId: teams[0]?.id || "", group: ps.length % GROUP_COLORS.length }]));
+    setPlayers((ps) => (ps.length >= 6 ? ps : [...ps, { id: uid(), name: `Player ${ps.length + 1}`, teamId: reviewedTeams[0]?.id || "", group: ps.length % GROUP_COLORS.length }]));
   const removePlayer = (id) => setPlayers((ps) => (ps.length <= 2 ? ps : ps.filter((p) => p.id !== id)));
   const groupsUsed = new Set(players.map((p) => p.group)).size;
+  const flaggedCount = teams.length - reviewedTeams.length;
 
   const buildSide = (p) => {
     const t = teams.find((x) => x.id === p.teamId);
@@ -1910,7 +2324,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
     };
   };
 
-  const canStart = players.length >= 2 && players.every((p) => p.teamId);
+  const canStart = players.length >= 2 && players.every((p) => p.teamId && reviewedTeams.some((t) => t.id === p.teamId));
 
   const start = () => {
     if (!canStart) return;
@@ -2024,6 +2438,12 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
         <span className="chip">{players.length} players</span>
       </div>
 
+      {flaggedCount > 0 && (
+        <div className="backup-msg">
+          ⚠ {flaggedCount} team{flaggedCount > 1 ? "s" : ""} need review before they can be used — go to "Your Kill Teams" to review.
+        </div>
+      )}
+
       <div className="setup">
         {players.map((p, i) => (
           <div key={p.id} className="player-row" style={{ borderLeftColor: GROUP_COLORS[p.group % GROUP_COLORS.length] }}>
@@ -2035,7 +2455,14 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
             </div>
             <select className="inp" value={p.teamId} onChange={(e) => update(p.id, { teamId: e.target.value })}>
               <option value="">— pick a team —</option>
-              {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {teams.map((t) => {
+                const flagged = isTeamFlagged(t);
+                return (
+                  <option key={t.id} value={t.id} disabled={flagged}>
+                    {t.name}{flagged ? " — needs review" : ""}
+                  </option>
+                );
+              })}
             </select>
             <div className="ally-pick">
               <span className="ally-pick-lbl">Side</span>
@@ -3096,28 +3523,6 @@ function fixCopyNames(operatives) {
   });
 }
 
-function migrateWeaponFields(teams) {
-  return teams.map((team) => {
-    const lib = libraryTeams.find((l) => l.name === team.name)
-      || libraryTeams.find((l) => team.name.includes(l.name));
-    const operatives = fixCopyNames(lib
-      ? team.operatives.map((op) => {
-          // Match by libraryName first (already set), then fall back to display name
-          const libOp = lib.operatives.find((lo) => lo.name === (op.libraryName || op.name));
-          const patched = patchOpWeapons(op, libOp);
-          // Retroactively stamp libraryName so renames don't break composition checks
-          if (libOp && !patched.libraryName) return { ...patched, libraryName: libOp.name };
-          return patched;
-        })
-      : team.operatives);
-    return {
-      ...team,
-      killteamId: resolveKtId(team.name, team.killteamId) || (lib && lib.id) || team.killteamId,
-      operatives,
-    };
-  });
-}
-
 function migrateGameWeaponFields(g) {
   if (!g || !g.sides) return g;
   return {
@@ -3183,8 +3588,26 @@ export default function App() {
     return params.get("game") || localStorage.getItem("kt:gameId") || null;
   });
   const playerId = useRef(getPlayerId()).current;
+  const [storagePersisted, setStoragePersisted] = useState(null);
   searchQ = searchQuery;
   _setRuleTooltip = setRuleTooltip;
+
+  // Ask the browser not to evict this origin's storage under pressure.
+  // Never silently clears or resets anything either way — just affects
+  // whether the browser is allowed to clear storage on its own.
+  useEffect(() => {
+    (async () => {
+      try {
+        if (!navigator.storage?.persist) { setStoragePersisted(false); return; }
+        const already = await navigator.storage.persisted?.();
+        if (already) { setStoragePersisted(true); return; }
+        const granted = await navigator.storage.persist();
+        setStoragePersisted(!!granted);
+      } catch {
+        setStoragePersisted(false);
+      }
+    })();
+  }, []);
 
   const handleSearchChange = (e) => {
     setSearchQuery(e.target.value);
@@ -3221,18 +3644,23 @@ export default function App() {
   useEffect(() => {
     (async () => {
       const t = await store.load("kt:teams", null);
-      let migrated;
-      try {
-        migrated = migrateWeaponFields(t || []);
-        if (t && t.length > 0 && migrated.length === 0) {
-          console.error("Team migration produced no teams from non-empty saved data; keeping originals to avoid data loss.");
-          migrated = t;
+      const schemaVersion = await store.load("kt:schemaVersion", 0);
+      let next = t || [];
+      if (schemaVersion < SCHEMA_VERSION) {
+        try {
+          if (t && t.length > 0) await pushTeamsSnapshot(t); // safety net before a one-time migration
+          const migratedOnce = runSchemaMigrations(t || [], schemaVersion);
+          if (t && t.length > 0 && migratedOnce.length === 0) {
+            console.error("Migration produced no teams from non-empty saved data; keeping originals to avoid data loss.");
+          } else {
+            next = migratedOnce;
+          }
+          await store.save("kt:schemaVersion", SCHEMA_VERSION);
+        } catch (e) {
+          console.error("Team migration failed; keeping raw saved teams to avoid data loss:", e);
         }
-      } catch (e) {
-        console.error("Team migration failed; keeping raw saved teams to avoid data loss:", e);
-        migrated = t || [];
       }
-      setTeams(migrated);
+      setTeams(next);
       const initGameId = new URLSearchParams(window.location.search).get("game") || localStorage.getItem("kt:gameId");
       if (initGameId) {
         setView("play");
@@ -3303,7 +3731,7 @@ export default function App() {
         </div>
       </header>
       <div className="app-scroll">
-        {view === "teams" && <TeamsView key={view} teams={teams} setTeams={setTeams} />}
+        {view === "teams" && <TeamsView key={view} teams={teams} setTeams={setTeams} storagePersisted={storagePersisted} />}
         {view === "play" && <PlayView teams={teams} game={game} setGame={setGame} gameId={gameId} setGameId={setGameId} playerId={playerId} />}
       </div>
 
@@ -3406,6 +3834,20 @@ const CSS = `
 .teams-backup-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
 .teams-backup-actions .btn{padding:6px 10px;font-size:13px}
 .backup-msg{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--amber);color:var(--text);font-size:14px;padding:8px 12px;border-radius:2px;margin:-10px 0 16px}
+.storage-status{font-size:12px;letter-spacing:.3px;margin:-8px 0 14px;color:var(--muted)}
+.storage-status.ok{color:var(--green)}
+.storage-status.warn{color:var(--amber)}
+.snapshot-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.snapshot-row:last-child{border-bottom:none}
+.snapshot-date{font-family:var(--mono);font-size:14px}
+.badge-rules-updated{display:inline-flex;align-items:center;gap:4px;margin-top:6px;background:rgba(233,162,59,.12);border:1px solid var(--amber);color:var(--amber);font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.3px;padding:4px 9px;border-radius:2px;cursor:pointer}
+.review-block{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:10px 12px;margin-bottom:10px}
+.review-block-head{font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:.3px;margin-bottom:6px;color:var(--amber)}
+.review-line{font-size:15px;line-height:1.5;padding:3px 0}
+.review-removed{color:var(--muted)}
+.review-actions{display:flex;gap:10px;margin-top:10px}
+.review-actions .btn{flex:1;justify-content:center}
+.review-footnote{font-size:13px;margin-top:10px}
 .eyebrow{font-family:var(--display);font-size:15px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);font-weight:600}
 .view-head h2,.edit-headline h2{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:.5px;line-height:1.1}
 .muted{color:var(--muted)} .muted-p{color:var(--muted);font-size:16px;line-height:1.5;margin-bottom:6px}
