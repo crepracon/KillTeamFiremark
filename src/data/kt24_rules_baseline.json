@@ -1,0 +1,789 @@
+{
+  "dataVersion": "2026-05-31",
+  "generatedFrom": "src/data/kt24_teams.json",
+  "teams": {
+    "IMP-AOD": {
+      "name": "Angels Of Death",
+      "teamFp": "2f4d5b506150d8d4",
+      "opFps": {
+        "Space Marine Captain": "781aeda882e63d53",
+        "Assault Intercessor Sergeant": "3d505d4a065a8192",
+        "Intercessor Sergeant": "ab98833e224781d6",
+        "Eliminator Sniper": "41c1d0de991a2766",
+        "Assault Intercessor Grenadier": "c299a199cf9cf482",
+        "Assault Intercessor Warrior": "1962eebb2fe0db76",
+        "Heavy Intercessor Gunner": "97aa8f34b682727a",
+        "Intercessor Gunner": "92c881e9bd360ed8",
+        "Intercessor Warrior": "97dbf621644f7e82"
+      }
+    },
+    "IMP-BC": {
+      "name": "Battleclade",
+      "teamFp": "cfa43f92ff787b56",
+      "opFps": {
+        "Battleclade Technoarcheologist": "8b19f9d635050c70",
+        "Battleclade Auto-proxy Servitor": "5cad9fb137c824fc",
+        "Battleclade Breacher Servitor": "b449823a10e1390c",
+        "Battleclade Combat Servitor": "5fca8bb3e0785d34",
+        "Battleclade Gun Servitor": "96a54a06797d235e",
+        "Battleclade Servitor Underseer": "3ee95c04940a49cb",
+        "Battleclade Technomedic Servitor": "cf49c677d38fc115"
+      }
+    },
+    "AEL-BOK": {
+      "name": "Blades Of Khaine",
+      "teamFp": "f6e900940d7782cf",
+      "opFps": {
+        "Dire Avenger Exarch": "dedfcd00337223a8",
+        "Howling Banshee Exarch": "c5144f4969a12cc6",
+        "Striking Scorpion Exarch": "9ea297c8847af1eb",
+        "Dire Avenger Warrior": "635b4939c8494a5b",
+        "Howling Banshee Warrior": "62dd588a375c6756",
+        "Striking Scorpion Warrior": "407d397d6641198d"
+      }
+    },
+    "CHAOS-BLD": {
+      "name": "Blooded",
+      "teamFp": "99ec7a10d18cd21b",
+      "opFps": {
+        "Traitor Chieftain": "36375747cf03e674",
+        "Traitor Brimstone Grenadier": "78be9c09d546e0bb",
+        "Traitor Butcher": "91aec78ff933efa7",
+        "Traitor Commsman": "403d7f8d2eba3ee1",
+        "Traitor Corpseman": "7443465c44249b8e",
+        "Traitor Enforcer": "35735baf29e22f66",
+        "Traitor Flenser": "734c326914044b53",
+        "Traitor Gunner": "d596e15700327284",
+        "Traitor Ogryn": "009720abb8af0bfe",
+        "Traitor Sharpshooter": "4fb454317123558c",
+        "Traitor Thug": "d75ef33fdf897393",
+        "Traitor Trench Sweeper": "3f40f01baa8d59c2",
+        "Traitor Trooper": "4f664df2667e34b2"
+      }
+    },
+    "TYR-BBRO": {
+      "name": "Brood Brothers",
+      "teamFp": "2edf992967d5d854",
+      "opFps": {
+        "Brood Brother Commander": "5224bbfd46ab17a6",
+        "Brood Brother Agitator": "8760e0db51c24270",
+        "Brood Brother Gunner": "1bbd7ff9e0a03b6c",
+        "Brood Brother Iconward": "123e3148ede4de27",
+        "Brood Brother Knife Fighter": "1eda7208e13c7bac",
+        "Brood Brother Medic": "b23ea11ba31bc73f",
+        "Brood Brother Sapper": "71bc883e4b30a8bc",
+        "Brood Brother Sniper": "0280efc814b91d6e",
+        "Brood Brother Veteran": "6c571c086ed8dbfe",
+        "Brood Brother Vox Operator": "e34d5fa82f315e61",
+        "Brood Brother Trooper": "b5b64411b71defd5",
+        "Magus": "ea30919218088179",
+        "Psychic Familiar": "4cc5e06598eb6266",
+        "Patriarch": "d2d728ac69f4c451",
+        "Primus": "2505dba7b7820d85"
+      }
+    },
+    "NEC-CAN": {
+      "name": "Canoptek Circle",
+      "teamFp": "8cde04a3a9109b8b",
+      "opFps": {
+        "Geomancer": "a4e105cf4bd5a3ab",
+        "Canoptek Macrocyte Accelerator": "b35095d783aadc11",
+        "Canoptek Macrocyte Reanimator": "e2c5d25091250be9",
+        "Canoptek Macrocyte Warrior": "7a8a70558f6678ad",
+        "Canoptek Tomb Crawler": "40450e43006b2af0"
+      }
+    },
+    "IMP-CI": {
+      "name": "Celestian Insidiants",
+      "teamFp": "2e5c8741b42673e1",
+      "opFps": {
+        "Superior": "8b2755b7fc362c41",
+        "Abjuror": "3fe1abd426f45694",
+        "Censor": "9b7ab6e519491803",
+        "Cremator": "e959420f43d743de",
+        "Denuncia": "e0659a0b53c3c89c",
+        "Mortisanctus": "66bab6f35fa3cfb5",
+        "Reliquarius": "7126612780156a06",
+        "Warrior": "f88536bf57fbf9b4"
+      }
+    },
+    "CHAOS-CULT": {
+      "name": "Chaos Cult",
+      "teamFp": "2df8cb6ce060efe1",
+      "opFps": {
+        "Cult Demagogue": "b98133c33adabb3d",
+        "Blessed Blade": "492ab4b60ebb79ef",
+        "Iconarch": "e4e7b371c48e4e71",
+        "Mindwitch": "acdceb5e675efee8",
+        "Chaos Devotee": "e1e7b0cb6fa69dbe",
+        "Chaos Mutant": "a966e99ff76e3069",
+        "Chaos Torment": "88a41d89c123f4cc"
+      }
+    },
+    "AEL-COR": {
+      "name": "Corsair Voidscarred",
+      "teamFp": "9a3c9d8c8a06a089",
+      "opFps": {
+        "Voidscarred Felarch": "9cd61cedb3b0e7da",
+        "Voidscarred Gunner": "d6b0ff65161b9609",
+        "Voidscarred Heavy Gunner": "fcc14e1000648cc7",
+        "Voidscarred Fate Dealer": "741c8550f11ac39a",
+        "Voidscarred Kurnathi": "5068f521e70b473c",
+        "Voidscarred Kurnite Hunter": "ac79b713af730329",
+        "Voidscarred Soul Weaver": "3a28b52d964e5a30",
+        "Voidscarred Shade Runner": "1023035bdfbbfc96",
+        "Voidscarred Starstorm Duellist": "a979dbbd8fe68f84",
+        "Voidscarred Way Seeker": "49c3cb153e1465fd",
+        "Voidscarred Warrior": "f3f0a4e1b4944a29"
+      }
+    },
+    "IMP-DKK": {
+      "name": "Death Korps",
+      "teamFp": "a753aa2dd7f51185",
+      "opFps": {
+        "Death Korps Watchmaster": "995da599842d93e3",
+        "Death Korps Bruiser": "6480e86e55634ec1",
+        "Death Korps Confidant": "8172f02f1be40b4e",
+        "Death Korps Gunner": "056c130a9ad165ce",
+        "Death Korps Medic": "6c4109fa0596f6d0",
+        "Death Korps Sapper": "683e4270c616acc7",
+        "Death Korps Sniper": "d6f937480691cc03",
+        "Death Korps Spotter": "d239d44320d33551",
+        "Death Korps Trooper": "544ad6ab5d913470",
+        "Death Korps Veteran": "6282318e7c9e6ab7",
+        "Death Korps Vox-Operator": "6dab178cdb9b1bff",
+        "Death Korps Zealot": "0f9de9bdb06c03dd"
+      }
+    },
+    "IMP-DW": {
+      "name": "Deathwatch",
+      "teamFp": "800db8a0f677e9d8",
+      "opFps": {
+        "Watch Sergeant": "e6c01d9945a78537",
+        "Aegis": "16f972528ca142f3",
+        "Blademaster": "c474227fc91b2436",
+        "Bombard": "bb793fd6a01213e1",
+        "Breacher": "c6bbc35de4a5fb0d",
+        "Demolisher": "8dfa4594b87337d5",
+        "Disruptor": "9ed4807aed8a8bb5",
+        "Gunner": "31743aa41aa78c21",
+        "Headtaker": "5bc4544ece6c5716",
+        "Horde-Slayer": "900b0aca092ac088",
+        "Marksman": "cb2faa889a0d400b"
+      }
+    },
+    "IMP-ESS": {
+      "name": "Elucidian Starstriders",
+      "teamFp": "2bf7d747151391d6",
+      "opFps": {
+        "Elucia Vhane": "1ec51e4c9418a96a",
+        "Canid": "334f85f359f40593",
+        "Death Cult Executioner": "e209ce8ede5343aa",
+        "Lectro-Maester": "2e2b6eb577096ca3",
+        "Rejuvenat Adept": "9d5e3c0b9b41ab90",
+        "Voidmaster": "71a9ca6834c28e4e",
+        "Voidsman": "0fc4a0c3f22dcd1f"
+      }
+    },
+    "IMP-AES": {
+      "name": "Exaction Squad",
+      "teamFp": "ebaad855843de710",
+      "opFps": {
+        "Arbites Proctor-Exactant": "a24e9a368a22c553",
+        "Arbites Castigator": "0488d3acee1a8184",
+        "Arbites Chirurgant": "53ed7cdc787b9295",
+        "Arbites Gunner": "ca79c2027e5ed5f7",
+        "Arbites Leashmaster": "3732467a25781d29",
+        "R-VR Cyber-Mastiff": "b07d20baf84e3a06",
+        "Arbites Malocator": "baa51dfc7610ba37",
+        "Arbites Marksman": "9c2e910b66ef89c9",
+        "Arbites Revelatum": "076f058804d5b27f",
+        "Arbites Subductor": "dd285b38bb3446c1",
+        "Arbites Vigilant": "09ccc4d7f424b6db",
+        "Arbites Vox-Signifier": "c61affc0aa88dc41"
+      }
+    },
+    "TAU-FSKB": {
+      "name": "Farstalker Kinband",
+      "teamFp": "43373e44c75bbb7f",
+      "opFps": {
+        "Kroot Kill-Broker": "00e6da28f1830491",
+        "Kroot Bow-Hunter": "186bec1b62f857cf",
+        "Kroot Cold-Blood": "32ee97a693a5d0f4",
+        "Kroot Cut-Skin": "0b4e347312179b58",
+        "Kroot Heavy Gunner": "ea28657f689b985f",
+        "Kroot Hound": "7d9e2e33ea504045",
+        "Kroot Long-Sight": "46ef8f66d0ec92a3",
+        "Kroot Pistolier": "bf1e58d9d136ad61",
+        "Kroot Stalker": "2c3bd96caab53b4a",
+        "Kroot Tracker": "4be66f1790bf9874",
+        "Kroot Warrior": "cc05196a1144ca39"
+      }
+    },
+    "CHAOS-FELL": {
+      "name": "Fellgor Ravagers",
+      "teamFp": "9df0b3d28aa48f4d",
+      "opFps": {
+        "Fellgor Ironhorn": "12e6350492ea00d8",
+        "Fellgor Deathknell": "a853f5441ae5a0c4",
+        "Fellgor Fluxbray": "25ecec6edc268c8b",
+        "Fellgor Gnarlscar": "420ed31d51b161df",
+        "Fellgor Gorehorn": "2e6242afa853249a",
+        "Fellgor Herd-Goad": "afb29d99886faa1b",
+        "Fellgor Mangler": "56f8ccbcee9be98e",
+        "Fellgor Shaman": "29d7a6337bf06142",
+        "Fellgor Toxhorn": "25623c82b60ed4b3",
+        "Fellgor Vandal": "8d4b4a08b6f7b616",
+        "Fellgor Warrior": "47675f707abacb68"
+      }
+    },
+    "CHAOS-GPI": {
+      "name": "Gellerpox Infected",
+      "teamFp": "42b3084e4244c39f",
+      "opFps": {
+        "Vulgrar Thrice-Cursed": "6b3590639fc0605c",
+        "Bloatspawn": "54246ba64d1c9a63",
+        "Fleshscreamer": "b8908393e53bd1af",
+        "Lumberghast": "10db80c4c9a1b435",
+        "Gellerpox Mutant": "e1c1dfd7a188ac4a",
+        "Glitchling": "ac508810fb9090f0",
+        "Cursemite": "a072bb94a1b4f1f4",
+        "Eyestinger Swarm": "717e0c178c1d6fbb",
+        "Sludge-Grub": "056b7d03ed61a6cd"
+      }
+    },
+    "CHAOS-GORE": {
+      "name": "Goremongers",
+      "teamFp": "3f2c1224727c28cb",
+      "opFps": {
+        "Goremonger Blood Herald": "58034668c29512df",
+        "Goremonger Aspirant": "a420e6af5f5065ba",
+        "Goremonger Bloodtaker": "d422fe66111b150c",
+        "Goremonger Impaler": "a9ade12a3410f069",
+        "Goremonger Inciter": "3fd53475d41ccb92",
+        "Goremonger Skullclaimer": "b8d78534347af7ea",
+        "Goremonger Stalker": "d593d8b32b1750b9"
+      }
+    },
+    "AEL-HOTA": {
+      "name": "Hand Of The Archon",
+      "teamFp": "f4df254018365b82",
+      "opFps": {
+        "Kabalite Archsybarite": "657ee8b3f32ed725",
+        "Kabalite Agent": "ee6b310f50e5f858",
+        "Kabalite Crimson Duellist": "29d7a651af0f2966",
+        "Kabalite Disciple Of Yaelindra": "6f59b30dfc9de5cc",
+        "Kabalite Elixicant": "1580ed3d83b35224",
+        "Kabalite Flayer": "8cfb8eb5e0ee0473",
+        "Kabalite Gunner": "607c3d8331eff321",
+        "Kabalite Heavy Gunner": "915629e2d483d231",
+        "Kabalite Skysplinter Assassin": "5b62b152c8778ad0"
+      }
+    },
+    "VOT-HKS": {
+      "name": "Hearthkyn Salvagers",
+      "teamFp": "dbdd8fafaebc7b19",
+      "opFps": {
+        "Hearthkyn Theyn": "2a67fb71313db086",
+        "Hearthkyn Dozr": "b7496e02d093b38d",
+        "Hearthkyn Field Medic": "f6e03d4efd302e51",
+        "Hearthkyn Grenadier": "04bf6e81f3c2e7db",
+        "Hearthkyn Gunner": "6c39af6a6d996739",
+        "Hearthkyn Jump Pack Warrior": "415419711a702a86",
+        "Hearthkyn Kinlynk": "d5762e8566ceef6c",
+        "Hearthkyn Kognitaar": "4c8fa1594f358091",
+        "Hearthkyn Lokatr": "d25cb907dbdf00b8",
+        "Hearthkyn Lugger": "4e985abf3d7868fe",
+        "Hearthkyn Warrior": "de06e2d3f6bdcbc5"
+      }
+    },
+    "VOT-HKY": {
+      "name": "Hernkyn Yaegirs",
+      "teamFp": "b1f5bb6e8c1b7fad",
+      "opFps": {
+        "Yeagir Theyn": "e58a060e034d780d",
+        "Yaegir Bladekyn": "b3e5a0efe1326409",
+        "Yaegir Bombast": "dd5c3c9446f8b7d5",
+        "Yaegir Gunner": "be8657fe0871ad1b",
+        "Yaegir Ironbraek": "33d4ce2ef0baf5d5",
+        "Yeaegir Riflekyn": "ac0e73a06c327cb7",
+        "Yaegir Tracker": "29860c9ac6c3d5a2",
+        "Yaegir Warrior": "45ec0176ea4a1c3c"
+      }
+    },
+    "NEC-HIER": {
+      "name": "Hierotek Circle",
+      "teamFp": "1dcbe05473ee1141",
+      "opFps": {
+        "Chronomancer": "7c6d23df6965e1ea",
+        "Psychomancer": "b5ca79f2694ebe87",
+        "Technomancer": "5895eff25b8e2161",
+        "Plasmacyte Accelerator": "b23a58b3214e8292",
+        "Plasmacyte Reanimator": "7a56cd19849483ef",
+        "Apprentek": "d406bfc2f3930e18",
+        "Deathmark": "eea0bd1e2184d280",
+        "Immortal Despotek": "351638e79925b1ef",
+        "Immortal Guardian": "b61acb95fc510b1b"
+      }
+    },
+    "IMP-HC": {
+      "name": "Hunter Clade",
+      "teamFp": "67a91a423cb50687",
+      "opFps": {
+        "Sicarian Ruststalker Princeps": "d28cffec7d0acdd1",
+        "Sicarian Infiltrator Princeps": "4c7d972c85e3da77",
+        "Skitarii Ranger Alpha": "d34bcc7b8a82b322",
+        "Skitarii Vanguard Alpha": "570e841bb3160639",
+        "Sicarian Infiltrator Warrior": "c19ad97ef771b14a",
+        "Sicarian Ruststalker Warrior": "57f458ee683b9404",
+        "Skitarii Ranger Diktat": "6bdec9bbfc635a8c",
+        "Skitarii Ranger Gunner": "cfae638425146e1b",
+        "Skitarii Ranger Surveyor": "7e4b62353bd4ac14",
+        "Skitarii Ranger Warrior": "a17ad5fd42446912",
+        "Skitarii Vanguard Diktat": "43add7c0de14e492",
+        "Skitarii Vanguard Gunner": "db239cab3f442e3a",
+        "Skitarii Vanguard Surveyor": "1ff031a436f800de",
+        "Skitarii Vanguard Warrior": "2183efbe76245366"
+      }
+    },
+    "IMP-INB": {
+      "name": "Imperial Navy Breachers",
+      "teamFp": "0a5a6e62777fcb4d",
+      "opFps": {
+        "Navis Sergeant-At-Arms": "bfc2715cbde06c97",
+        "Navis Armsman": "24dbed4801cad029",
+        "Navis Axejack": "df5c65549b475baf",
+        "Navis C.A.T. Unit": "86f7803505fe109b",
+        "Navis Endurant": "cc8377bca72dacff",
+        "Navis Gheistskull": "a1fd668d1493ff68",
+        "Navis Grenadier": "37fc17f3336e333a",
+        "Navis Gunner": "b1db6089bc0b1bd8",
+        "Navis Hatchcutter": "2c6778df0f227b44",
+        "Navis Surveyor": "52924fb3112cb62e",
+        "Navis Void-Jammer": "0bce5adc9fc0d9d4"
+      }
+    },
+    "IMP-INQ": {
+      "name": "Inquisitorial Agents",
+      "teamFp": "5a52408c9e41723a",
+      "opFps": {
+        "Interrogator": "5930d45866732fbc",
+        "Tome-Skull": "316592286771b183",
+        "Autosavant": "8a5a08d86bcb9d39",
+        "Questkeeper": "34fe5ba97f88dfdf",
+        "Deathworld Veteran": "e0b12757a6f1178b",
+        "Enlightener": "b0143ae26c852dbd",
+        "Gun Servitor": "a7be3bf70aece94a",
+        "Hexorcist": "b235013b124eee03",
+        "Mystic": "798d0d45254c9f02",
+        "Penal Legionnaire": "a64f35e6ec6196f9",
+        "Pistolier": "47d4a1dcd0af23f4",
+        "Sister Of Silence Prosecutor": "d8b9ba30febb364c",
+        "Sister Of Silence Vigilator": "ae2cb9935833b428",
+        "Sister Of Silence WitchSeeker": "8faa5b6ae94f2189",
+        "Death Korps Bruiser": "6480e86e55634ec1",
+        "Death Korps Confidant": "def718d2c6c2aa91",
+        "Death Korps Gunner": "056c130a9ad165ce",
+        "Death Korps Medic": "7c0011b70e559836",
+        "Death Korps Sapper": "22e758d56359d4e5",
+        "Death Korps Sniper": "d6f937480691cc03",
+        "Death Korps Trooper": "544ad6ab5d913470",
+        "Death Korps Veteran": "6282318e7c9e6ab7",
+        "Death Korps Vox-Operator": "6dab178cdb9b1bff",
+        "Death Korps Zealot": "44ac495d89c09d70",
+        "Tempestus Scion Vox-Operator": "7702937b64bcbee6",
+        "Tempestus Scion Gunner": "dab8aa33915fb71c",
+        "Tempestus Scion Medic": "d95e4ab2132adf10",
+        "Tempestus Scion Trooper": "017169f1fbc4f5b1",
+        "Arbites Castigator": "d349cbb41b0f5f53",
+        "Arbites Chirurgant": "7893b70cd0558fdc",
+        "Arbites Gunner": "a0c72d05eec6afb6",
+        "Arbites Leashmaster": "143169da16dbcce8",
+        "R-VR Cyber-Mastiff": "d468b810600657d3",
+        "Arbites Malocator": "7413ab92cca72c4e",
+        "Arbites Marksman": "522fb14d6b6f2392",
+        "Arbites Revelatum": "07d179a4282d4c84",
+        "Arbites Subductor": "a08522f41ec8aa74",
+        "Arbites Vigilant": "d693a4cd43e47b18",
+        "Arbites Vox-Signifier": "20fa193fb9ccb796",
+        "Navis Armsman": "11a6d1ad4d0323d4",
+        "Navis Axejack": "d04db65cf1468e2e",
+        "Navis C.A.T. Unit": "23675ade9a4b230b",
+        "Navis Endurant": "d6eef9522b424183",
+        "Navis Gheistskull": "a2c9984d44b421ea",
+        "Navis Grenadier": "c9f0550a131121f3",
+        "Navis Gunner": "ff9d37c443cf5f6b",
+        "Navis Hatchcutter": "8f0154b295aaf229",
+        "Navis Surveyor": "cb1267e31d21100f",
+        "Navis Void-Jammer": "326c65ad6b5b09bc",
+        "Kasrkin Combat Medic": "c3432337e880ead3",
+        "Kasrkin Demo Trooper": "c1e9d410e3cd106a",
+        "Kasrkin Gunner": "a487bdcee6efcf84",
+        "Kasrkin Recon-Trooper": "1035aa6a794cdcab",
+        "Kasrkin Sharpshooter": "b73f670d45e9f51e",
+        "Kasrkin Trooper": "f2882055b9f07e6d",
+        "Kasrkin Vox-Trooper": "e45b9393f59b1a5c"
+      }
+    },
+    "IMP-KAS": {
+      "name": "Kasrkin",
+      "teamFp": "891dce12427752e8",
+      "opFps": {
+        "Kasrkin Sergeant": "7c64a1836b998cc0",
+        "Kasrkin Combat Medic": "7379caf8ba63a3a9",
+        "Kasrkin Demo Trooper": "a503435db294af5e",
+        "Kasrkin Gunner": "4b2522ca1f5fa6fe",
+        "Kasrkin Recon-Trooper": "9fc98140fb75588f",
+        "Kasrkin Sharpshooter": "1fc923be54b66c9c",
+        "Kasrkin Trooper": "2c9dda6ac64b551d",
+        "Kasrkin Vox-Trooper": "884c1830cfd3737e"
+      }
+    },
+    "ORK-KOM": {
+      "name": "Kommandos",
+      "teamFp": "ec92484aa1b4e280",
+      "opFps": {
+        "Kommando Boss Nob": "7512d9404e662a73",
+        "Kommando Boy": "292140455414a6f1",
+        "Kommando Grot": "e0663ca759e0e1b3",
+        "Kommando Slasha Boy": "5d16e5024c4247e5",
+        "Kommando Breacha Boy": "a9d138fee588797a",
+        "Kommando Snipa Boy": "70dda6a8ed1b146a",
+        "Kommando Dakka Boy": "dbbe26514ec00009",
+        "Kommando Comms Boy": "b8f9e07287ecfae9",
+        "Kommando Burna Boy": "96ae578be1df4315",
+        "Kommando Rokkit Boy": "950558d865d77d6f",
+        "Kommando Bomb Squig": "fee2bb18c2304bfa"
+      }
+    },
+    "CHAOS-LEG": {
+      "name": "Legionaries",
+      "teamFp": "436da8d21dd6fff3",
+      "opFps": {
+        "Legionary Aspiring Champion": "180bd5d72a1ae141",
+        "Legionary Chosen": "d1e8e183dd729d70",
+        "Legionary Anointed": "1c8886d61829691b",
+        "Legionary Balefire Acolyte": "1207efb7bd0d48ef",
+        "Legionary Butcher": "49ceff46100718d3",
+        "Legionary Gunner": "8879c3c101534c51",
+        "Legionary Heavy Gunner": "0b5c0f5badc4c644",
+        "Legionary Icon Bearer": "11326ca21f8e1e75",
+        "Legionary Shrivetalon": "3c2cc84e4419ef50",
+        "Legionary Warrior": "cc118d9d8ec23886"
+      }
+    },
+    "AEL-MND": {
+      "name": "Mandrakes",
+      "teamFp": "b2b838d63b6b06f2",
+      "opFps": {
+        "Mandrake Nightfiend": "e668840bf051c152",
+        "Mandrake Chooser Of The Flesh": "8e9842ffa3436296",
+        "Mandrake Abyssal": "3e76cf6101e41c9b",
+        "Mandrake Dirgemaw": "4bb2a6e1f705465f",
+        "Mandrake Shadeweaver": "b12c50ed602f8148",
+        "Mandrake Warrior": "43015bc646202a0a"
+      }
+    },
+    "CHAOS-MW": {
+      "name": "Murderwing",
+      "teamFp": "6751982c3aefc2a1",
+      "opFps": {
+        "Chaos Lord": "387be27c5bf3d595",
+        "Champion": "1395d3de8242d7de",
+        "Curseclaw": "1ae9e35abc7fac8c",
+        "Depredator": "f1233d709692b4c6",
+        "Huntmaster": "935d7b351284280d",
+        "Raptor": "617dcd689d782796",
+        "Shrieker": "062089928894d3c7",
+        "Skysear": "173a12a65aec3a96",
+        "Warp Talon": "0c18da817f2b75af"
+      }
+    },
+    "CHAOS-NC": {
+      "name": "Nemesis Claw",
+      "teamFp": "6a80c66ecc30a424",
+      "opFps": {
+        "Night Lord Visionary": "9f6658bf00ff0b49",
+        "Night Lord Fearmonger": "717239077f651ecd",
+        "Night Lord Gunner": "cb1982633f59241a",
+        "Night Lord Heavy Gunner": "0669fb3e37954692",
+        "Night Lord Screecher": "e39e6d71accffc6b",
+        "Night Lord Skinthief": "f9e07669d77e8be3",
+        "Night Lord Ventrilokar": "1199a38af2caf3b9",
+        "Night Lord Warrior": "e07acdeddb8427a6"
+      }
+    },
+    "IMP-NOV": {
+      "name": "Novitiates",
+      "teamFp": "32208ca65863fca9",
+      "opFps": {
+        "Novitiate Superior": "fb5e42a41e259a2b",
+        "Novitiate Condemnor": "d2c3736568867fa2",
+        "Novitiate Dialogus": "8894cf494e8dcbcd",
+        "Novitiate Duellist": "f8f863c271d7893a",
+        "Novitiate Exactor": "586d81dc3b06d23f",
+        "Novitiate Hospitaller": "c74b520a7217b50d",
+        "Novitiate Militant": "8f2ef8929d16b811",
+        "Novitiate Penitent": "0dd1680f3016e705",
+        "Novitiate Preceptor": "1fa413f20fbb39d7",
+        "Novitiate Pronatus": "e221f24aec17b2f9",
+        "Novitiate Purgatus": "657801175a83c588",
+        "Novitiate Reliquarius": "c91c10056bc3d4d7"
+      }
+    },
+    "TAU-PF": {
+      "name": "Pathfinders",
+      "teamFp": "67cad115e101f466",
+      "opFps": {
+        "Shas'Ui Pathfinder": "2bc0bff1ffbe4c54",
+        "Assault Grenadier Pathfinder": "0cbade426ba89472",
+        "Blooded Pathfinder": "9068d885c5e62289",
+        "Comms Specialist Pathfinder": "512161355308a428",
+        "Drone Controller Pathfinder": "ec5559a3bbbece21",
+        "Marksman Pathfinder": "1930ec23ca6b54c1",
+        "Medical Technician Pathfinder": "469e75615b2367db",
+        "Shas'La Pathfinder": "83b2c8f3a5cc4907",
+        "Transpectral Interference Pathfinder": "a36197da3a1ef18b",
+        "Weapons Expert Pathfinder": "5436a02a471b6451",
+        "MB3 Recon Drone": "c3ee32b603870ed2",
+        "MV1 Gun Drone": "cfd80ddfd16936d0",
+        "MV4 Shield Drone": "0b7866ecb3c5a6e4",
+        "MV7 Marker Drone": "5d6e1eb1cf33f69e",
+        "MV31 Pulse Accelerator Drone": "54d83529d846f42d",
+        "MV33 Grav-Inhibitor Drone": "885a7e5708c95255"
+      }
+    },
+    "IMP-PHO": {
+      "name": "Phobos Strike Team",
+      "teamFp": "16b1ea1b83be9383",
+      "opFps": {
+        "Infiltrator Sergeant": "cf8752de39eddd3e",
+        "Infiltrator Commsman": "d10069fec02b2307",
+        "Infiltrator Helix Adept": "c3c3aa1ff862c43f",
+        "Infiltrator Saboteur": "f58428baf7459cdc",
+        "Infiltrator Veteran": "75b3da79f537cbac",
+        "Infiltrator Voxbreaker": "951352d53bfa02ba",
+        "Infiltrator Warrior": "3be56e39bd04f7db",
+        "Incursor Sergeant": "159d7f6b33141c3d",
+        "Incursor Marksman": "d9d266226a226e69",
+        "Incursor Minelayer": "574a2d2d94544252",
+        "Incursor Warrior": "47974379a7d5ff1c",
+        "Reiver Sergeant": "ae133dcc4f0ba5f6",
+        "Reiver Warrior": "1ead86b58338ebbf"
+      }
+    },
+    "CHAOS-PM": {
+      "name": "Plague Marines",
+      "teamFp": "f8602aab61fe728c",
+      "opFps": {
+        "Plague Marine Champion": "5d94325861bdcdf6",
+        "Malignant Plaguecaster": "a20fe69a3fb36a5a",
+        "Plague Marine Bombardier": "c017176a6870a298",
+        "Plague Marine Fighter": "9c7d136fdd2d47b1",
+        "Plague Marine Heavy Gunner": "bd77a9a3e45a29e3",
+        "Plague Marine Icon Bearer": "48b3090c2648ad73",
+        "Plague Marine Warrior": "d17acf462f7507c6"
+      }
+    },
+    "IMP-RAT": {
+      "name": "Ratlings",
+      "teamFp": "7e3d10e4be2ffe11",
+      "opFps": {
+        "Ratling Fixer": "7970239ab720426a",
+        "Ratling Big Shot": "9cdd53525a7f7ad0",
+        "Ratling Hardbit": "a0c4b79d9cee8246",
+        "Ratling Spotter": "e58afdc7e82a29be",
+        "Ratling Bomber": "52fa233ac2569805",
+        "Ratling Stashmaster": "3bbc0805c94c4acc",
+        "Ratling Raider": "1e674b487082b5d9",
+        "Ratling Sniper": "4dcc7268e4cc5732",
+        "Ratling Vox-Thief": "3c87f50bdcb1e9d6",
+        "Ratling Sneak": "ef7fd11e3635be3b",
+        "Ogryn": "061d0db0fcc615a2",
+        "Bullgryn": "ebdf4a4375ba5bf3",
+        "Ratling Battlemutt": "03a86fd4d0cc8616"
+      }
+    },
+    "TYR-RAV": {
+      "name": "Raveners",
+      "teamFp": "71e41989e9e1de37",
+      "opFps": {
+        "Ravener Prime": "c3829b00eb8648c5",
+        "Ravener Felltalon": "d11faf30b97f9380",
+        "Ravener Tremorscythe": "f23231586fbfcd19",
+        "Ravener Venomspitter": "c1b1d4d0e2e9d312",
+        "Ravener Warrior": "0fec4a47281afeae",
+        "Ravener Wrecker": "2938ea789c43a4e5"
+      }
+    },
+    "IMP-SANC": {
+      "name": "Sanctifiers",
+      "teamFp": "ae5164f31d9ca782",
+      "opFps": {
+        "Sanctifier Confessor": "bc5ff376ca66cc6d",
+        "Sanctifier Cherub": "155910455489b13f",
+        "Sanctifier Conflagrator": "bc19b1e2ed9ad94d",
+        "Sanctifier Cult Assassin": "011c490bddb2932d",
+        "Sanctifier Drill Abbot": "9c9eeaaf102badab",
+        "Sanctifier Persecutor": "e561b8aafc25e956",
+        "Sanctifier Miraculist": "db4a5ca080de7f9d",
+        "Sanctifier Missionary": "7bd76b498248f6e7",
+        "Sanctifier Preacher": "3cbb7935570ceb36",
+        "Sanctifier Reliquant": "d8d8d5b7cbeec76a",
+        "Sanctifier Salvationist": "519fdff3c18f48c2"
+      }
+    },
+    "IMP-SCT": {
+      "name": "Scout Squad",
+      "teamFp": "4d60654497ca9c51",
+      "opFps": {
+        "Scout Sergeant": "edb1003f16fd3872",
+        "Scout Heavy Gunner": "8ca2c42508b66db6",
+        "Scout Hunter": "a7044808e1db1c6f",
+        "Scout Sniper": "b44c585a5e58318c",
+        "Scout Tracker": "f7572255139af119",
+        "Scout Warrior": "1c38ddc9d023106e"
+      }
+    },
+    "IMP-SPECT": {
+      "name": "Spectre Squad",
+      "teamFp": "417ae3acd1530eb5",
+      "opFps": {
+        "Veteran Sergeant": "0f4c1878f9cf494a",
+        "Field Medicae": "ec6ad843757717da",
+        "Grenadier": "789abcbab3c2a933",
+        "Guide": "1cde709a6a970364",
+        "Gunner": "fe9b18fbf3c03f53",
+        "Heavy Gunner": "aa66c59ea68f4df7",
+        "Loader": "5f6bbcbcd356f9ba",
+        "Sharpshooter": "7ad54d05ce4105e3",
+        "Stub-Gunner": "4ecb3cf1c219b860",
+        "Trooper": "8d7986e311d6b884",
+        "Vox-Operator": "0c7b9fbc29b40b43",
+        "Vox-Relay Beacon": "64eb0ff1d941ac7f"
+      }
+    },
+    "IMP-SFV": {
+      "name": "Strike Force Variel",
+      "teamFp": "bc69cdea061c805b",
+      "opFps": {
+        "Lieutenant Variel": "16458638b229b86a",
+        "Veteran Sergeant Ramus": "65e258dc3b400dcd",
+        "Brother Belath": "39b79edf52129843",
+        "Brother Nahrden": "0f9c364e6268be55",
+        "Brother Maphael": "4e155d4e05bc9b40",
+        "Brother Zeradim": "1a7180cbaea4417e",
+        "Brother Haroth": "035fd921385b89c5"
+      }
+    },
+    "IMP-TEMPAQ": {
+      "name": "Tempestus Aquilon",
+      "teamFp": "56e13e52ca587902",
+      "opFps": {
+        "Aquilon Tempestor": "cc14c6d5d83ea9e0",
+        "Aquilon Grenadier": "322e5bf05362b9b4",
+        "Aquilon Gunfighter": "d850c4b8c686aa50",
+        "Aquilon Gunner": "f534ea507ae3dc66",
+        "Aquilon Marksman": "9183a356c7204de3",
+        "Aquilon Precursor": "96ce58fdc719ab95",
+        "Aquilon Servo-Sentry": "57e4cbfe8a5980e0",
+        "Aquilon Trooper": "821f2063aee416c2"
+      }
+    },
+    "TAU-VESP": {
+      "name": "Vespid Stingwings",
+      "teamFp": "5d4f70bf0893b843",
+      "opFps": {
+        "Vespid Strain Leader": "567528180c96ba9e",
+        "Oversight Drone": "bca9f19533fcf07e",
+        "Vespid Longsting": "7e37d5eb7c8f85f7",
+        "Vespid Shadestrain": "de324341fafe0072",
+        "Vespid Skyblast": "05c53812b4164fee",
+        "Vespid Swarmguard": "e65680c868dcf7e9",
+        "Vespid Warrior": "aacc1ce22423bc1b"
+      }
+    },
+    "AEL-VDT": {
+      "name": "Void-Dancer Troupe",
+      "teamFp": "c7fbee159f7fb5f5",
+      "opFps": {
+        "Lead Player": "9e6d1a79e7efbd31",
+        "Death Jester": "f02053ebe8b63e3d",
+        "Player": "209d7e23998df3be",
+        "Shadowseer": "6844f4d1381b3924"
+      }
+    },
+    "CHAOS-WC": {
+      "name": "Warp Coven",
+      "teamFp": "38c1cf1598fcbea8",
+      "opFps": {
+        "Sorcerer Of Destiny": "789b4685ca2b682e",
+        "Sorcerer Of Tempyrion": "7971209a84b7d03e",
+        "Sorcerer Of Warpfire": "d75efd3fa0f3fef0",
+        "Rubric Marine Gunner": "1474f9714fb30c68",
+        "Rubric Marine Icon Bearer": "f9b664f9643bb5b8",
+        "Rubric Marine Warrior": "adc2cddb01fa1453",
+        "Tzaangor Champion": "835c14e4d9b80e12",
+        "Tzaangor Horn Bearer": "dc7b6be04ecddf28",
+        "Tzaangor Icon Bearer": "1d028e6b0d3dec25",
+        "Tzaangor Warrior": "9ac0e04b77687cec"
+      }
+    },
+    "IMP-WS": {
+      "name": "Wolf Scouts",
+      "teamFp": "2c74ece2afc5aa73",
+      "opFps": {
+        "Pack Leader": "78992303675b73d3",
+        "Fangbearer": "2c6ecab0b1873c82",
+        "Frosteye": "a200d9e9cfb1f2e4",
+        "Gunner": "0c1d943047610122",
+        "Hunter": "76567766aae98201",
+        "Rune Priest Skjald": "2ebb2def0d677327",
+        "Trapmaster": "027eecbdeabec5ed",
+        "Fenrisian Wolf": "67631645dd7cb686"
+      }
+    },
+    "ORK-WK": {
+      "name": "Wrecka Krew",
+      "teamFp": "489b82d5cf92dc04",
+      "opFps": {
+        "Wrecka Boss Nob": "c671e25fb2f3f5ba",
+        "Breaka Boy Fighter": "4467effc79855180",
+        "Breaka Boy Demolisha": "427b39a12330a188",
+        "Breaka Boy Krusha": "fe3c9e6ff929162a",
+        "Tankbusta Gunner": "cdf0c91f5a43796c",
+        "Tankbusta Rokkiteer": "ec08e69503d35a10",
+        "Wrecka Bomb Squig": "8c172d620a0672d2"
+      }
+    },
+    "TYR-WB": {
+      "name": "Wyrmblade",
+      "teamFp": "7542003270655f91",
+      "opFps": {
+        "Neophyte Leader": "a056f45d79438e05",
+        "Kelermorph": "7e26db37b51ded0a",
+        "Locus": "6f9e1225bb0ecca7",
+        "Neophyte Gunner": "a0ca9228b8802032",
+        "Neophyte Heavy Gunner": "372b2de78b5c97f2",
+        "Neophyte Icon Bearer": "9a34ba6e7c37f77e",
+        "Sanctus Sniper": "c8af2d9f2838dba9",
+        "Sanctus Talon": "7b4a5b1f44efe13c",
+        "Neophyte Warrior": "48e07766bf1cc1f6"
+      }
+    },
+    "TAU-XV26": {
+      "name": "XV26 Stealth Battlesuits",
+      "teamFp": "d2fdd454016e16d5",
+      "opFps": {
+        "Shas'Vre": "544e3bc6e0d7237d",
+        "Designator": "1991e8e6724e8468",
+        "Infiltrator": "9f23cb261274ff3b",
+        "Liberator": "9f896bf2f3b10e04",
+        "Lodestar": "9a5d79569b92c6f8",
+        "Neutraliser": "54d5b2e032d78de4",
+        "MV15 Gun Drone": "8e03d4c05bf48b3b",
+        "MV76 Marker Drone": "de41555cca08f3ef"
+      }
+    }
+  }
+}

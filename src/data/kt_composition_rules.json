@@ -4,40 +4,99 @@
     "selectionCount": 5,
     "leader": {
       "options": [
-        { "name": "Assault Intercessor Sergeant", "weaponOptions": ["Hand flamer or Heavy bolt pistol; Chainsword or Power fist or Power weapon or Thunder hammer", "Plasma pistol; Chainsword"] },
-        { "name": "Intercessor Sergeant", "weaponOptions": ["Auto bolt rifle or Bolt rifle or Stalker bolt rifle; Chainsword or Fists or Power fist or Power weapon or Thunder hammer"] },
-        { "name": "Space Marine Captain" }
+        {
+          "name": "Assault Intercessor Sergeant",
+          "weaponOptions": [
+            "Hand flamer or Heavy bolt pistol; Chainsword or Power fist or Power weapon or Thunder hammer",
+            "Plasma pistol; Chainsword"
+          ]
+        },
+        {
+          "name": "Intercessor Sergeant",
+          "weaponOptions": [
+            "Auto bolt rifle or Bolt rifle or Stalker bolt rifle; Chainsword or Fists or Power fist or Power weapon or Thunder hammer"
+          ]
+        },
+        {
+          "name": "Space Marine Captain"
+        }
       ]
     },
     "operatives": [
-      { "name": "Assault Intercessor Grenadier", "unique": true },
-      { "name": "Assault Intercessor Warrior", "unique": false },
-      { "name": "Eliminator Sniper", "unique": true },
-      { "name": "Heavy Intercessor Gunner", "unique": true },
-      { "name": "Intercessor Gunner", "unique": true },
-      { "name": "Intercessor Warrior", "unique": false }
+      {
+        "name": "Assault Intercessor Grenadier",
+        "unique": true
+      },
+      {
+        "name": "Assault Intercessor Warrior",
+        "unique": false
+      },
+      {
+        "name": "Eliminator Sniper",
+        "unique": true
+      },
+      {
+        "name": "Heavy Intercessor Gunner",
+        "unique": true
+      },
+      {
+        "name": "Intercessor Gunner",
+        "unique": true
+      },
+      {
+        "name": "Intercessor Warrior",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Battleclade": {
     "size": 10,
     "selectionCount": 8,
-    "leader": { "name": "Technoarcheologist" },
+    "leader": {
+      "name": "Technoarcheologist"
+    },
     "fixedOperatives": [
-      { "name": "Servitor Underseer", "count": 1 }
+      {
+        "name": "Servitor Underseer",
+        "count": 1
+      }
     ],
     "operatives": [
-      { "name": "Auto-Proxy Servitor", "unique": true },
-      { "name": "Breacher Servitor", "unique": true },
-      { "name": "Combat Servitor (incendine igniter)", "unique": false },
-      { "name": "Combat Servitor (meltagun)", "unique": true },
-      { "name": "Combat Servitor (phosphor blaster)", "unique": true },
-      { "name": "Gun Servitor (heavy arc rifle)", "unique": true },
-      { "name": "Gun Servitor (heavy bolter)", "unique": true },
-      { "name": "Technomedic Servitor", "unique": true }
+      {
+        "name": "Auto-Proxy Servitor",
+        "unique": true
+      },
+      {
+        "name": "Breacher Servitor",
+        "unique": true
+      },
+      {
+        "name": "Combat Servitor (incendine igniter)",
+        "unique": false
+      },
+      {
+        "name": "Combat Servitor (meltagun)",
+        "unique": true
+      },
+      {
+        "name": "Combat Servitor (phosphor blaster)",
+        "unique": true
+      },
+      {
+        "name": "Gun Servitor (heavy arc rifle)",
+        "unique": true
+      },
+      {
+        "name": "Gun Servitor (heavy bolter)",
+        "unique": true
+      },
+      {
+        "name": "Technomedic Servitor",
+        "unique": true
+      }
     ],
     "notes": [
       "Each operative other than COMBAT SERVITOR can only be included once.",
@@ -45,28 +104,58 @@
       "Only up to three COMBAT SERVITOR with incendine igniter allowed."
     ]
   },
-
   "Blades Of Khaine": {
     "size": 8,
     "selectionCount": 7,
     "leader": {
       "options": [
-        { "name": "Dire Avenger Exarch", "weaponOptions": ["Shuriken catapult; fists", "Twin shuriken catapult; gun butts", "Diresword or power weapon; Shuriken pistol or shimmershield"] },
-        { "name": "Howling Banshee Exarch", "weaponOptions": ["Mirrorswords", "Shuriken pistol; Executioner", "Shuriken pistol; Power weapon", "Shuriken pistol; Triskele", "Triskele; Power weapon"] },
-        { "name": "Striking Scorpion Exarch", "weaponOptions": ["Shuriken pistol; Biting blade", "Shuriken pistol; Scorpion's claw and chainsword", "Twin shuriken pistols; Twin chainswords"] }
+        {
+          "name": "Dire Avenger Exarch",
+          "weaponOptions": [
+            "Shuriken catapult; fists",
+            "Twin shuriken catapult; gun butts",
+            "Diresword or power weapon; Shuriken pistol or shimmershield"
+          ]
+        },
+        {
+          "name": "Howling Banshee Exarch",
+          "weaponOptions": [
+            "Mirrorswords",
+            "Shuriken pistol; Executioner",
+            "Shuriken pistol; Power weapon",
+            "Shuriken pistol; Triskele",
+            "Triskele; Power weapon"
+          ]
+        },
+        {
+          "name": "Striking Scorpion Exarch",
+          "weaponOptions": [
+            "Shuriken pistol; Biting blade",
+            "Shuriken pistol; Scorpion's claw and chainsword",
+            "Twin shuriken pistols; Twin chainswords"
+          ]
+        }
       ]
     },
     "operatives": [
-      { "name": "Dire Avenger Warrior", "unique": false },
-      { "name": "Howling Banshee Warrior", "unique": false },
-      { "name": "Striking Scorpion Warrior", "unique": false }
+      {
+        "name": "Dire Avenger Warrior",
+        "unique": false
+      },
+      {
+        "name": "Howling Banshee Warrior",
+        "unique": false
+      },
+      {
+        "name": "Striking Scorpion Warrior",
+        "unique": false
+      }
     ],
     "notes": [
       "All 7 non-leader operatives are selected from the same pool of Warriors (any mix of types).",
       "Archetype is Seek & Destroy, or the archetype of the majority Aspect keyword: Dire Avenger = Security, Howling Banshee = Recon, Striking Scorpion = Infiltration. If tied, player chooses."
     ]
   },
-
   "Blooded": {
     "size": 14,
     "selectionCount": 9,
@@ -80,30 +169,88 @@
       ]
     },
     "operatives": [
-      { "name": "Brimstone Grenadier", "unique": true },
-      { "name": "Butcher", "unique": true },
-      { "name": "Commsman", "unique": true },
-      { "name": "Corpseman", "unique": true },
-      { "name": "Flenser", "unique": true },
-      { "name": "Gunner (flamer)", "unique": true, "groupTag": "gunnerSharpshooter" },
-      { "name": "Gunner (grenade launcher)", "unique": true, "groupTag": "gunnerSharpshooter" },
-      { "name": "Gunner (meltagun)", "unique": true, "groupTag": "gunnerSharpshooter" },
-      { "name": "Gunner (plasma gun)", "unique": true, "groupTag": "gunnerSharpshooter" },
-      { "name": "Sharpshooter", "unique": false, "groupTag": "gunnerSharpshooter" },
-      { "name": "Thug", "unique": true },
-      { "name": "Trench Sweeper", "unique": true },
-      { "name": "Trooper", "unique": false }
+      {
+        "name": "Brimstone Grenadier",
+        "unique": true
+      },
+      {
+        "name": "Butcher",
+        "unique": true
+      },
+      {
+        "name": "Commsman",
+        "unique": true
+      },
+      {
+        "name": "Corpseman",
+        "unique": true
+      },
+      {
+        "name": "Flenser",
+        "unique": true
+      },
+      {
+        "name": "Gunner (flamer)",
+        "unique": true,
+        "groupTag": "gunnerSharpshooter"
+      },
+      {
+        "name": "Gunner (grenade launcher)",
+        "unique": true,
+        "groupTag": "gunnerSharpshooter"
+      },
+      {
+        "name": "Gunner (meltagun)",
+        "unique": true,
+        "groupTag": "gunnerSharpshooter"
+      },
+      {
+        "name": "Gunner (plasma gun)",
+        "unique": true,
+        "groupTag": "gunnerSharpshooter"
+      },
+      {
+        "name": "Sharpshooter",
+        "unique": false,
+        "groupTag": "gunnerSharpshooter"
+      },
+      {
+        "name": "Thug",
+        "unique": true
+      },
+      {
+        "name": "Trench Sweeper",
+        "unique": true
+      },
+      {
+        "name": "Trooper",
+        "unique": false
+      }
     ],
     "secondaryPool": {
       "count": 4,
       "operatives": [
-        { "name": "Enforcer", "unique": true, "selectionWeight": 2 },
-        { "name": "Ogryn", "unique": true, "selectionWeight": 2 },
-        { "name": "Trooper", "unique": false }
+        {
+          "name": "Enforcer",
+          "unique": true,
+          "selectionWeight": 2
+        },
+        {
+          "name": "Ogryn",
+          "unique": true,
+          "selectionWeight": 2
+        },
+        {
+          "name": "Trooper",
+          "unique": false
+        }
       ]
     },
     "groupLimits": [
-      { "tag": "gunnerSharpshooter", "max": 3 }
+      {
+        "tag": "gunnerSharpshooter",
+        "max": 3
+      }
     ],
     "notes": [
       "9 operatives from first pool + 4 from secondary pool = 13 non-leader total.",
@@ -113,7 +260,6 @@
       "Each operative other than TROOPER can only be included once."
     ]
   },
-
   "Brood Brothers": {
     "size": 13,
     "selectionCount": 9,
@@ -126,32 +272,96 @@
       ]
     },
     "operatives": [
-      { "name": "Agitator", "unique": true },
-      { "name": "Gunner (flamer)", "unique": true, "groupTag": "gunner" },
-      { "name": "Gunner (grenade launcher)", "unique": true, "groupTag": "gunner" },
-      { "name": "Gunner (meltagun)", "unique": true, "groupTag": "gunner" },
-      { "name": "Gunner (plasma gun)", "unique": true, "groupTag": "gunner" },
-      { "name": "Iconward", "unique": true },
-      { "name": "Knife Fighter", "unique": true },
-      { "name": "Medic", "unique": true },
-      { "name": "Sapper", "unique": true },
-      { "name": "Sniper", "unique": true },
-      { "name": "Trooper", "unique": false },
-      { "name": "Veteran", "unique": true },
-      { "name": "Vox-Operator", "unique": true }
+      {
+        "name": "Agitator",
+        "unique": true
+      },
+      {
+        "name": "Gunner (flamer)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (grenade launcher)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (meltagun)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (plasma gun)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Iconward",
+        "unique": true
+      },
+      {
+        "name": "Knife Fighter",
+        "unique": true
+      },
+      {
+        "name": "Medic",
+        "unique": true
+      },
+      {
+        "name": "Sapper",
+        "unique": true
+      },
+      {
+        "name": "Sniper",
+        "unique": true
+      },
+      {
+        "name": "Trooper",
+        "unique": false
+      },
+      {
+        "name": "Veteran",
+        "unique": true
+      },
+      {
+        "name": "Vox-Operator",
+        "unique": true
+      }
     ],
     "secondaryPool": {
       "count": 3,
       "operatives": [
-        { "name": "Magus", "unique": true, "selectionWeight": 2 },
-        { "name": "Patriarch", "unique": true, "selectionWeight": 3 },
-        { "name": "Primus", "unique": true, "selectionWeight": 2 },
-        { "name": "2 Psychic Familiars", "unique": false },
-        { "name": "Trooper", "unique": false }
+        {
+          "name": "Magus",
+          "unique": true,
+          "selectionWeight": 2
+        },
+        {
+          "name": "Patriarch",
+          "unique": true,
+          "selectionWeight": 3
+        },
+        {
+          "name": "Primus",
+          "unique": true,
+          "selectionWeight": 2
+        },
+        {
+          "name": "2 Psychic Familiars",
+          "unique": false
+        },
+        {
+          "name": "Trooper",
+          "unique": false
+        }
       ]
     },
     "groupLimits": [
-      { "tag": "gunner", "max": 3 }
+      {
+        "tag": "gunner",
+        "max": 3
+      }
     ],
     "notes": [
       "9 from main pool + 3 from secondary pool = 12 non-leader total.",
@@ -161,20 +371,44 @@
       "Can substitute any secondary pool selection for a BROOD BROTHERS ploy (0 CP for battle)."
     ]
   },
-
   "Canoptek Circle": {
     "size": 8,
     "selectionCount": 0,
-    "leader": { "name": "Geomancer" },
+    "leader": {
+      "name": "Geomancer"
+    },
     "fixedOperatives": [
-      { "name": "Tomb Crawler", "count": 2, "weaponOptions": ["Twin gauss reapers; claws", "Transdimensional isolator; claws"] },
-      { "name": "Accelerator", "count": 1 },
-      { "name": "Reanimator", "count": 1 },
-      { "name": "Warrior", "count": 3, "weaponOptions": ["Gauss scalpel; claws & tail", "Tesla caster; claws & tail"] }
+      {
+        "name": "Tomb Crawler",
+        "count": 2,
+        "weaponOptions": [
+          "Twin gauss reapers; claws",
+          "Transdimensional isolator; claws"
+        ]
+      },
+      {
+        "name": "Accelerator",
+        "count": 1
+      },
+      {
+        "name": "Reanimator",
+        "count": 1
+      },
+      {
+        "name": "Warrior",
+        "count": 3,
+        "weaponOptions": [
+          "Gauss scalpel; claws & tail",
+          "Tesla caster; claws & tail"
+        ]
+      }
     ],
     "operatives": [],
     "weaponLimits": [
-      { "weapon": "Transdimensional isolator", "max": 1 }
+      {
+        "weapon": "Transdimensional isolator",
+        "max": 1
+      }
     ],
     "notes": [
       "Entire roster is fixed — no selection pool. All operatives are mandatory.",
@@ -182,7 +416,6 @@
       "Kill team can only include up to one transdimensional isolator across both Tomb Crawlers."
     ]
   },
-
   "Celestian Insidiants": {
     "size": 9,
     "selectionCount": 8,
@@ -194,32 +427,69 @@
       ]
     },
     "operatives": [
-      { "name": "Abjuror", "unique": true },
-      { "name": "Censor", "unique": true },
-      { "name": "Cremator", "unique": false },
-      { "name": "Denuncia", "unique": true },
-      { "name": "Mortisanctus", "unique": true },
-      { "name": "Reliquarius", "unique": true },
-      { "name": "Warrior", "unique": false }
+      {
+        "name": "Abjuror",
+        "unique": true
+      },
+      {
+        "name": "Censor",
+        "unique": true
+      },
+      {
+        "name": "Cremator",
+        "unique": false
+      },
+      {
+        "name": "Denuncia",
+        "unique": true
+      },
+      {
+        "name": "Mortisanctus",
+        "unique": true
+      },
+      {
+        "name": "Reliquarius",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      }
     ],
     "groupLimits": [
-      { "tag": "Cremator", "max": 2 }
+      {
+        "tag": "Cremator",
+        "max": 2
+      }
     ],
     "notes": [
       "Each operative other than CREMATOR and WARRIOR can only be included once.",
       "Kill team can only include up to two CREMATOR operatives."
     ]
   },
-
   "Chaos Cult": {
     "size": 14,
     "selectionCount": 0,
-    "leader": { "name": "Cult Demagogue" },
+    "leader": {
+      "name": "Cult Demagogue"
+    },
     "fixedOperatives": [
-      { "name": "Blessed Blade", "count": 2 },
-      { "name": "Chaos Devotee", "count": 9 },
-      { "name": "Iconarch", "count": 1 },
-      { "name": "Mindwitch", "count": 1 }
+      {
+        "name": "Blessed Blade",
+        "count": 2
+      },
+      {
+        "name": "Chaos Devotee",
+        "count": 9
+      },
+      {
+        "name": "Iconarch",
+        "count": 1
+      },
+      {
+        "name": "Mindwitch",
+        "count": 1
+      }
     ],
     "operatives": [],
     "notes": [
@@ -227,7 +497,6 @@
       "CHAOS DEVOTEE operatives can MUTATE into CHAOS MUTANT (max 5) then CHAOS TORMENT (max 3) during battle."
     ]
   },
-
   "Corsair Voidscarred": {
     "size": 9,
     "selectionCount": 8,
@@ -239,25 +508,60 @@
       ]
     },
     "operatives": [
-      { "name": "Fate Dealer", "unique": true },
-      { "name": "Gunner (blaster)", "unique": true },
-      { "name": "Gunner (shredder)", "unique": true },
-      { "name": "Heavy Gunner (shuriken cannon)", "unique": true },
-      { "name": "Heavy Gunner (wraithcannon)", "unique": true },
-      { "name": "Kurnathi", "unique": true },
-      { "name": "Kurnite Hunter", "unique": true },
-      { "name": "Shade Runner", "unique": true },
-      { "name": "Soul Weaver", "unique": true },
-      { "name": "Starstorm Duellist", "unique": true },
-      { "name": "Warrior", "unique": false },
-      { "name": "Way Seeker", "unique": true }
+      {
+        "name": "Fate Dealer",
+        "unique": true
+      },
+      {
+        "name": "Gunner (blaster)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (shredder)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (shuriken cannon)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (wraithcannon)",
+        "unique": true
+      },
+      {
+        "name": "Kurnathi",
+        "unique": true
+      },
+      {
+        "name": "Kurnite Hunter",
+        "unique": true
+      },
+      {
+        "name": "Shade Runner",
+        "unique": true
+      },
+      {
+        "name": "Soul Weaver",
+        "unique": true
+      },
+      {
+        "name": "Starstorm Duellist",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      },
+      {
+        "name": "Way Seeker",
+        "unique": true
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once.",
       "Your kill team cannot include both a blaster and a wraithcannon."
     ]
   },
-
   "Death Korps": {
     "size": 14,
     "selectionCount": 9,
@@ -268,23 +572,68 @@
       ]
     },
     "fixedOperatives": [
-      { "name": "Trooper", "count": 4 }
+      {
+        "name": "Trooper",
+        "count": 4
+      }
     ],
     "operatives": [
-      { "name": "Bruiser", "unique": true },
-      { "name": "Confidant", "unique": true },
-      { "name": "Gunner (flamer)", "unique": true },
-      { "name": "Gunner (grenade launcher)", "unique": true },
-      { "name": "Gunner (meltagun)", "unique": true },
-      { "name": "Gunner (plasma gun)", "unique": true },
-      { "name": "Medic", "unique": true },
-      { "name": "Sapper", "unique": true },
-      { "name": "Sniper", "unique": true },
-      { "name": "Spotter", "unique": true },
-      { "name": "Trooper", "unique": false },
-      { "name": "Veteran", "unique": true },
-      { "name": "Vox-Operator", "unique": true },
-      { "name": "Zealot", "unique": true }
+      {
+        "name": "Bruiser",
+        "unique": true
+      },
+      {
+        "name": "Confidant",
+        "unique": true
+      },
+      {
+        "name": "Gunner (flamer)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (grenade launcher)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (meltagun)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (plasma gun)",
+        "unique": true
+      },
+      {
+        "name": "Medic",
+        "unique": true
+      },
+      {
+        "name": "Sapper",
+        "unique": true
+      },
+      {
+        "name": "Sniper",
+        "unique": true
+      },
+      {
+        "name": "Spotter",
+        "unique": true
+      },
+      {
+        "name": "Trooper",
+        "unique": false
+      },
+      {
+        "name": "Veteran",
+        "unique": true
+      },
+      {
+        "name": "Vox-Operator",
+        "unique": true
+      },
+      {
+        "name": "Zealot",
+        "unique": true
+      }
     ],
     "notes": [
       "4 fixed TROOPER operatives + 9 selected from pool = 13 non-leader total.",
@@ -292,7 +641,6 @@
       "Up to four of the fixed TROOPER slots can each be swapped for a DEATH KORPS ploy (0 CP for that battle)."
     ]
   },
-
   "Deathwatch": {
     "size": 5,
     "selectionCount": 5,
@@ -301,20 +649,57 @@
       "weaponOptions": []
     },
     "operatives": [
-      { "name": "Watch Sergeant", "unique": true },
-      { "name": "Aegis", "unique": true },
-      { "name": "Blademaster", "unique": true },
-      { "name": "Bombard", "unique": true },
-      { "name": "Breacher", "unique": true },
-      { "name": "Demolisher", "unique": true },
-      { "name": "Disruptor", "unique": true },
-      { "name": "Gunner", "unique": true },
-      { "name": "Headtaker", "unique": true },
-      { "name": "Horde-Slayer", "unique": true, "groupTag": "gravis" },
-      { "name": "Marksman", "unique": true }
+      {
+        "name": "Watch Sergeant",
+        "unique": true
+      },
+      {
+        "name": "Aegis",
+        "unique": true
+      },
+      {
+        "name": "Blademaster",
+        "unique": true
+      },
+      {
+        "name": "Bombard",
+        "unique": true
+      },
+      {
+        "name": "Breacher",
+        "unique": true
+      },
+      {
+        "name": "Demolisher",
+        "unique": true
+      },
+      {
+        "name": "Disruptor",
+        "unique": true
+      },
+      {
+        "name": "Gunner",
+        "unique": true
+      },
+      {
+        "name": "Headtaker",
+        "unique": true
+      },
+      {
+        "name": "Horde-Slayer",
+        "unique": true,
+        "groupTag": "gravis"
+      },
+      {
+        "name": "Marksman",
+        "unique": true
+      }
     ],
     "groupLimits": [
-      { "tag": "gravis", "max": 1 }
+      {
+        "tag": "gravis",
+        "max": 1
+      }
     ],
     "notes": [
       "Select 5 DEATHWATCH operatives from the list — the Watch Sergeant is included in this total (not a separate addition).",
@@ -322,26 +707,47 @@
       "Kill team can only include up to one GRAVIS operative (Horde-Slayer)."
     ]
   },
-
   "Elucidian Starstriders": {
     "size": 10,
     "selectionCount": 0,
-    "leader": { "name": "Elucia Vhane" },
+    "leader": {
+      "name": "Elucia Vhane"
+    },
     "fixedOperatives": [
-      { "name": "Canid", "count": 1 },
-      { "name": "Death Cult Executioner", "count": 1 },
-      { "name": "Lectro-Maester", "count": 1 },
-      { "name": "Rejuvenat Adept", "count": 1 },
-      { "name": "Voidmaster", "count": 1 },
-      { "name": "Voidsman (lasgun)", "count": 3 },
-      { "name": "Voidsman (rotor cannon)", "count": 1 }
+      {
+        "name": "Canid",
+        "count": 1
+      },
+      {
+        "name": "Death Cult Executioner",
+        "count": 1
+      },
+      {
+        "name": "Lectro-Maester",
+        "count": 1
+      },
+      {
+        "name": "Rejuvenat Adept",
+        "count": 1
+      },
+      {
+        "name": "Voidmaster",
+        "count": 1
+      },
+      {
+        "name": "Voidsman (lasgun)",
+        "count": 3
+      },
+      {
+        "name": "Voidsman (rotor cannon)",
+        "count": 1
+      }
     ],
     "operatives": [],
     "notes": [
       "Entire roster is fixed — no selection pool. All operatives are mandatory."
     ]
   },
-
   "Exaction Squad": {
     "size": 11,
     "selectionCount": 10,
@@ -353,24 +759,76 @@
       ]
     },
     "operatives": [
-      { "name": "Castigator", "unique": true },
-      { "name": "Chirurgant", "unique": true },
-      { "name": "Leashmaster", "unique": true },
-      { "name": "R-VR", "unique": true },
-      { "name": "Cyber-Mastiff", "unique": true },
-      { "name": "Malocator", "unique": true },
-      { "name": "Marksman", "unique": true },
-      { "name": "Revelatum", "unique": true },
-      { "name": "Subductor", "unique": false, "groupTag": "subductor" },
-      { "name": "Vigilant", "unique": false },
-      { "name": "Vox-Signifier", "unique": true },
-      { "name": "Gunner (grenade launcher)", "unique": false, "groupTag": "gunner" },
-      { "name": "Gunner (heavy stubber)", "unique": false, "groupTag": "gunner" },
-      { "name": "Gunner (webber)", "unique": false, "groupTag": "gunner" }
+      {
+        "name": "Castigator",
+        "unique": true
+      },
+      {
+        "name": "Chirurgant",
+        "unique": true
+      },
+      {
+        "name": "Leashmaster",
+        "unique": true
+      },
+      {
+        "name": "R-VR",
+        "unique": true
+      },
+      {
+        "name": "Cyber-Mastiff",
+        "unique": true
+      },
+      {
+        "name": "Malocator",
+        "unique": true
+      },
+      {
+        "name": "Marksman",
+        "unique": true
+      },
+      {
+        "name": "Revelatum",
+        "unique": true
+      },
+      {
+        "name": "Subductor",
+        "unique": false,
+        "groupTag": "subductor"
+      },
+      {
+        "name": "Vigilant",
+        "unique": false
+      },
+      {
+        "name": "Vox-Signifier",
+        "unique": true
+      },
+      {
+        "name": "Gunner (grenade launcher)",
+        "unique": false,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (heavy stubber)",
+        "unique": false,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (webber)",
+        "unique": false,
+        "groupTag": "gunner"
+      }
     ],
     "groupLimits": [
-      { "tag": "gunner", "max": 2 },
-      { "tag": "subductor", "max": 4 }
+      {
+        "tag": "gunner",
+        "max": 2
+      },
+      {
+        "tag": "subductor",
+        "max": 4
+      }
     ],
     "notes": [
       "Each operative other than GUNNER, SUBDUCTOR and VIGILANT can only be included once.",
@@ -378,7 +836,6 @@
       "Kill team can only include up to four SUBDUCTOR operatives."
     ]
   },
-
   "Farstalker Kinband": {
     "size": 12,
     "selectionCount": 11,
@@ -390,28 +847,67 @@
       ]
     },
     "operatives": [
-      { "name": "Bow-Hunter", "unique": true },
-      { "name": "Cold-Blood", "unique": true },
-      { "name": "Cut-Skin", "unique": true },
-      { "name": "Hound", "unique": false, "groupTag": "hound" },
-      { "name": "Long-Sight", "unique": true },
-      { "name": "Pistolier", "unique": true },
-      { "name": "Stalker", "unique": true },
-      { "name": "Tracker", "unique": true },
-      { "name": "Heavy Gunner (dvorgite skinner)", "unique": true },
-      { "name": "Heavy Gunner (londaxi tribalest)", "unique": true },
-      { "name": "Warrior (kroot rifle)", "unique": false },
-      { "name": "Warrior (kroot scattergun)", "unique": false }
+      {
+        "name": "Bow-Hunter",
+        "unique": true
+      },
+      {
+        "name": "Cold-Blood",
+        "unique": true
+      },
+      {
+        "name": "Cut-Skin",
+        "unique": true
+      },
+      {
+        "name": "Hound",
+        "unique": false,
+        "groupTag": "hound"
+      },
+      {
+        "name": "Long-Sight",
+        "unique": true
+      },
+      {
+        "name": "Pistolier",
+        "unique": true
+      },
+      {
+        "name": "Stalker",
+        "unique": true
+      },
+      {
+        "name": "Tracker",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (dvorgite skinner)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (londaxi tribalest)",
+        "unique": true
+      },
+      {
+        "name": "Warrior (kroot rifle)",
+        "unique": false
+      },
+      {
+        "name": "Warrior (kroot scattergun)",
+        "unique": false
+      }
     ],
     "groupLimits": [
-      { "tag": "hound", "max": 2 }
+      {
+        "tag": "hound",
+        "max": 2
+      }
     ],
     "notes": [
       "Each operative other than HOUND and WARRIOR can only be included once.",
       "Kill team can only include up to two HOUND operatives."
     ]
   },
-
   "Fellgor Ravagers": {
     "size": 10,
     "selectionCount": 9,
@@ -423,33 +919,82 @@
       ]
     },
     "operatives": [
-      { "name": "Deathknell", "unique": true },
-      { "name": "Fluxbray", "unique": true },
-      { "name": "Gnarlscar", "unique": true },
-      { "name": "Gorehorn", "unique": true },
-      { "name": "Herd-Goad", "unique": true },
-      { "name": "Mangler", "unique": true },
-      { "name": "Shaman", "unique": true },
-      { "name": "Toxhorn", "unique": true },
-      { "name": "Vandal", "unique": true },
-      { "name": "Warrior", "unique": false }
+      {
+        "name": "Deathknell",
+        "unique": true
+      },
+      {
+        "name": "Fluxbray",
+        "unique": true
+      },
+      {
+        "name": "Gnarlscar",
+        "unique": true
+      },
+      {
+        "name": "Gorehorn",
+        "unique": true
+      },
+      {
+        "name": "Herd-Goad",
+        "unique": true
+      },
+      {
+        "name": "Mangler",
+        "unique": true
+      },
+      {
+        "name": "Shaman",
+        "unique": true
+      },
+      {
+        "name": "Toxhorn",
+        "unique": true
+      },
+      {
+        "name": "Vandal",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Gellerpox Infected": {
     "size": 11,
     "selectionCount": 0,
-    "leader": { "name": "Vulgrar Thrice-Cursed" },
+    "leader": {
+      "name": "Vulgrar Thrice-Cursed"
+    },
     "fixedOperatives": [
-      { "name": "Bloatspawn", "count": 1 },
-      { "name": "Fleshscreamer", "count": 1 },
-      { "name": "Lumberghast", "count": 1 },
-      { "name": "Glitchling", "count": 4 },
-      { "name": "Mutant (heavy axe)", "count": 1 },
-      { "name": "Mutant (improvised weapon)", "count": 2 }
+      {
+        "name": "Bloatspawn",
+        "count": 1
+      },
+      {
+        "name": "Fleshscreamer",
+        "count": 1
+      },
+      {
+        "name": "Lumberghast",
+        "count": 1
+      },
+      {
+        "name": "Glitchling",
+        "count": 4
+      },
+      {
+        "name": "Mutant (heavy axe)",
+        "count": 1
+      },
+      {
+        "name": "Mutant (improvised weapon)",
+        "count": 2
+      }
     ],
     "operatives": [],
     "notes": [
@@ -457,24 +1002,42 @@
       "If Mutoid Vermin faction equipment is selected, CURSEMITE, EYESTINGER SWARM and SLUDGE-GRUB operatives are added."
     ]
   },
-
   "Goremongers": {
     "size": 8,
     "selectionCount": 7,
-    "leader": { "name": "Goremonger Blood Herald" },
+    "leader": {
+      "name": "Goremonger Blood Herald"
+    },
     "operatives": [
-      { "name": "Aspirant", "unique": false },
-      { "name": "Bloodtaker", "unique": true },
-      { "name": "Impaler", "unique": true },
-      { "name": "Inciter", "unique": true },
-      { "name": "Skullclaimer", "unique": true },
-      { "name": "Stalker", "unique": true }
+      {
+        "name": "Aspirant",
+        "unique": false
+      },
+      {
+        "name": "Bloodtaker",
+        "unique": true
+      },
+      {
+        "name": "Impaler",
+        "unique": true
+      },
+      {
+        "name": "Inciter",
+        "unique": true
+      },
+      {
+        "name": "Skullclaimer",
+        "unique": true
+      },
+      {
+        "name": "Stalker",
+        "unique": true
+      }
     ],
     "notes": [
       "Other than ASPIRANT operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Hand Of The Archon": {
     "size": 9,
     "selectionCount": 8,
@@ -489,26 +1052,58 @@
       ]
     },
     "operatives": [
-      { "name": "Agent", "unique": false },
-      { "name": "Crimson Duellist", "unique": true },
-      { "name": "Disciple Of Yaelindra", "unique": true },
-      { "name": "Elixicant", "unique": true },
-      { "name": "Flayer", "unique": true },
-      { "name": "Gunner (blaster)", "unique": true },
-      { "name": "Gunner (shredder)", "unique": true },
-      { "name": "Heavy Gunner (dark lance)", "unique": true },
-      { "name": "Heavy Gunner (splinter cannon)", "unique": true },
-      { "name": "Skysplinter Assassin", "unique": true }
+      {
+        "name": "Agent",
+        "unique": false
+      },
+      {
+        "name": "Crimson Duellist",
+        "unique": true
+      },
+      {
+        "name": "Disciple Of Yaelindra",
+        "unique": true
+      },
+      {
+        "name": "Elixicant",
+        "unique": true
+      },
+      {
+        "name": "Flayer",
+        "unique": true
+      },
+      {
+        "name": "Gunner (blaster)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (shredder)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (dark lance)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (splinter cannon)",
+        "unique": true
+      },
+      {
+        "name": "Skysplinter Assassin",
+        "unique": true
+      }
     ],
     "weaponLimits": [
-      { "weapon": "Darklight weapons (blast pistol, blaster, dark lance)", "max": 2 }
+      {
+        "weapon": "Darklight weapons (blast pistol, blaster, dark lance)",
+        "max": 2
+      }
     ],
     "notes": [
       "Other than AGENT operatives, your kill team can only include each operative on this list once.",
       "Kill team can only include up to two darklight weapons total (blast pistol, blaster and dark lance are darklight weapons)."
     ]
   },
-
   "Hearthkyn Salvagers": {
     "size": 10,
     "selectionCount": 9,
@@ -519,70 +1114,178 @@
       ]
     },
     "operatives": [
-      { "name": "Dôzr", "unique": true },
-      { "name": "Field Medic", "unique": true },
-      { "name": "Grenadier", "unique": true },
-      { "name": "Gunner (EtaCarn plasma beamer)", "unique": true, "groupTag": "gunner" },
-      { "name": "Gunner (HYLas auto rifle)", "unique": true, "groupTag": "gunner" },
-      { "name": "Gunner (HYLas rotary cannon)", "unique": true, "groupTag": "gunner" },
-      { "name": "Gunner (L7 missile launcher)", "unique": true, "groupTag": "gunner" },
-      { "name": "Gunner (magna rail rifle)", "unique": true, "groupTag": "gunner" },
-      { "name": "Jump Pack Warrior", "unique": true },
-      { "name": "Kinlynk", "unique": true },
-      { "name": "Kôgnitâar", "unique": true },
-      { "name": "Lokâtr", "unique": true },
-      { "name": "Lugger", "unique": true },
-      { "name": "Warrior", "unique": false }
+      {
+        "name": "Dôzr",
+        "unique": true
+      },
+      {
+        "name": "Field Medic",
+        "unique": true
+      },
+      {
+        "name": "Grenadier",
+        "unique": true
+      },
+      {
+        "name": "Gunner (EtaCarn plasma beamer)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (HYLas auto rifle)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (HYLas rotary cannon)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (L7 missile launcher)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (magna rail rifle)",
+        "unique": true,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Jump Pack Warrior",
+        "unique": true
+      },
+      {
+        "name": "Kinlynk",
+        "unique": true
+      },
+      {
+        "name": "Kôgnitâar",
+        "unique": true
+      },
+      {
+        "name": "Lokâtr",
+        "unique": true
+      },
+      {
+        "name": "Lugger",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      }
     ],
     "groupLimits": [
-      { "tag": "gunner", "max": 3 }
+      {
+        "tag": "gunner",
+        "max": 3
+      }
     ],
     "notes": [
       "Each operative other than GUNNER and WARRIOR can only be included once.",
       "Kill team can only include up to three GUNNER operatives, each with a different option."
     ]
   },
-
   "Hernkyn Yaegirs": {
     "size": 10,
     "selectionCount": 9,
-    "leader": { "name": "Yeagir Theyn" },
+    "leader": {
+      "name": "Yeagir Theyn"
+    },
     "operatives": [
-      { "name": "Bladekyn", "unique": true },
-      { "name": "Bombast", "unique": true },
-      { "name": "Gunner", "unique": true },
-      { "name": "Ironbraek", "unique": true },
-      { "name": "Riflekyn", "unique": true },
-      { "name": "Tracker", "unique": true },
-      { "name": "Warrior (bolt revolver)", "unique": false },
-      { "name": "Warrior (bolt shotgun)", "unique": false }
+      {
+        "name": "Bladekyn",
+        "unique": true
+      },
+      {
+        "name": "Bombast",
+        "unique": true
+      },
+      {
+        "name": "Gunner",
+        "unique": true
+      },
+      {
+        "name": "Ironbraek",
+        "unique": true
+      },
+      {
+        "name": "Riflekyn",
+        "unique": true
+      },
+      {
+        "name": "Tracker",
+        "unique": true
+      },
+      {
+        "name": "Warrior (bolt revolver)",
+        "unique": false
+      },
+      {
+        "name": "Warrior (bolt shotgun)",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Hierotek Circle": {
     "size": 9,
     "selectionCount": 5,
     "leader": {
       "options": [
-        { "name": "Chronomancer", "weaponOptions": ["Aeonstave", "Entropic lance"] },
-        { "name": "Psychomancer" },
-        { "name": "Technomancer" }
+        {
+          "name": "Chronomancer",
+          "weaponOptions": [
+            "Aeonstave",
+            "Entropic lance"
+          ]
+        },
+        {
+          "name": "Psychomancer"
+        },
+        {
+          "name": "Technomancer"
+        }
       ]
     },
     "fixedOperatives": [
-      { "name": "Plasmacyte Accelerator", "count": 1 },
-      { "name": "Plasmacyte Reanimator", "count": 1 }
+      {
+        "name": "Plasmacyte Accelerator",
+        "count": 1
+      },
+      {
+        "name": "Plasmacyte Reanimator",
+        "count": 1
+      }
     ],
     "operatives": [
-      { "name": "Apprentek", "unique": true },
-      { "name": "Deathmark", "unique": false },
-      { "name": "Despotek (gauss blaster)", "unique": true },
-      { "name": "Despotek (tesla carbine)", "unique": true },
-      { "name": "Guardian (gauss blaster)", "unique": false },
-      { "name": "Guardian (tesla carbine)", "unique": false }
+      {
+        "name": "Apprentek",
+        "unique": true
+      },
+      {
+        "name": "Deathmark",
+        "unique": false
+      },
+      {
+        "name": "Despotek (gauss blaster)",
+        "unique": true
+      },
+      {
+        "name": "Despotek (tesla carbine)",
+        "unique": true
+      },
+      {
+        "name": "Guardian (gauss blaster)",
+        "unique": false
+      },
+      {
+        "name": "Guardian (tesla carbine)",
+        "unique": false
+      }
     ],
     "notes": [
       "Leader choice: CHRONOMANCER (with Aeonstave or Entropic lance), PSYCHOMANCER, or TECHNOMANCER.",
@@ -591,44 +1294,133 @@
       "Each operative other than DEATHMARK and GUARDIAN can only be included once."
     ]
   },
-
   "Hunter Clade": {
     "size": 10,
     "selectionCount": 9,
     "leader": {
       "options": [
-        { "name": "Sicarian Infiltrator Princeps", "weaponOptions": ["Flechette blaster or Stubcarbine; Power weapon or Taser goad"] },
-        { "name": "Sicarian Ruststalker Princeps" },
-        { "name": "Skitarii Ranger Alpha", "weaponOptions": ["Galvanic rifle; Gun butt or Master-crafted radium pistol; Power weapon; plus Arc pistol or Phosphor blast pistol; Arc maul or Taser goad"] },
-        { "name": "Skitarii Vanguard Alpha", "weaponOptions": ["Radium carbine; Gun butt or Master-crafted radium pistol; Power weapon; plus Arc pistol or Phosphor blast pistol; Arc maul or Taser goad"] }
+        {
+          "name": "Sicarian Infiltrator Princeps",
+          "weaponOptions": [
+            "Flechette blaster or Stubcarbine; Power weapon or Taser goad"
+          ]
+        },
+        {
+          "name": "Sicarian Ruststalker Princeps"
+        },
+        {
+          "name": "Skitarii Ranger Alpha",
+          "weaponOptions": [
+            "Galvanic rifle; Gun butt or Master-crafted radium pistol; Power weapon; plus Arc pistol or Phosphor blast pistol; Arc maul or Taser goad"
+          ]
+        },
+        {
+          "name": "Skitarii Vanguard Alpha",
+          "weaponOptions": [
+            "Radium carbine; Gun butt or Master-crafted radium pistol; Power weapon; plus Arc pistol or Phosphor blast pistol; Arc maul or Taser goad"
+          ]
+        }
       ]
     },
     "operatives": [
-      { "name": "Sicarian Infiltrator Warrior", "unique": true, "starred": true },
-      { "name": "Sicarian Ruststalker Warrior", "unique": true, "starred": true },
-      { "name": "Skitarii Ranger Diktat", "unique": true },
-      { "name": "Skitarii Ranger Gunner (arc rifle)", "unique": true, "starred": true },
-      { "name": "Skitarii Ranger Gunner (plasma caliver)", "unique": true, "starred": true },
-      { "name": "Skitarii Ranger Gunner (transuranic arquebus)", "unique": true, "starred": true },
-      { "name": "Skitarii Ranger Surveyor", "unique": true },
-      { "name": "Skitarii Ranger Warrior", "unique": false, "starred": true },
-      { "name": "Skitarii Vanguard Diktat", "unique": true },
-      { "name": "Skitarii Vanguard Gunner (arc rifle)", "unique": true, "starred": true },
-      { "name": "Skitarii Vanguard Gunner (plasma caliver)", "unique": true, "starred": true },
-      { "name": "Skitarii Vanguard Gunner (transuranic arquebus)", "unique": true, "starred": true },
-      { "name": "Skitarii Vanguard Surveyor", "unique": true },
-      { "name": "Skitarii Vanguard Warrior", "unique": false, "starred": true }
+      {
+        "name": "Sicarian Infiltrator Warrior",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Sicarian Ruststalker Warrior",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Skitarii Ranger Diktat",
+        "unique": true
+      },
+      {
+        "name": "Skitarii Ranger Gunner (arc rifle)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Skitarii Ranger Gunner (plasma caliver)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Skitarii Ranger Gunner (transuranic arquebus)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Skitarii Ranger Surveyor",
+        "unique": true
+      },
+      {
+        "name": "Skitarii Ranger Warrior",
+        "unique": false,
+        "starred": true
+      },
+      {
+        "name": "Skitarii Vanguard Diktat",
+        "unique": true
+      },
+      {
+        "name": "Skitarii Vanguard Gunner (arc rifle)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Skitarii Vanguard Gunner (plasma caliver)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Skitarii Vanguard Gunner (transuranic arquebus)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Skitarii Vanguard Surveyor",
+        "unique": true
+      },
+      {
+        "name": "Skitarii Vanguard Warrior",
+        "unique": false,
+        "starred": true
+      }
     ],
     "groupLimits": [
-      { "tag": "starred", "max": 7 },
-      { "tag": "diktat", "max": 1 },
-      { "tag": "surveyor", "max": 1 },
-      { "tag": "sicarian", "max": 5 }
+      {
+        "tag": "starred",
+        "max": 7
+      },
+      {
+        "tag": "diktat",
+        "max": 1
+      },
+      {
+        "tag": "surveyor",
+        "max": 1
+      },
+      {
+        "tag": "sicarian",
+        "max": 5
+      }
     ],
     "weaponLimits": [
-      { "weapon": "Arc rifle", "max": 1 },
-      { "weapon": "Plasma caliver", "max": 1 },
-      { "weapon": "Transuranic arquebus", "max": 1 }
+      {
+        "weapon": "Arc rifle",
+        "max": 1
+      },
+      {
+        "weapon": "Plasma caliver",
+        "max": 1
+      },
+      {
+        "weapon": "Transuranic arquebus",
+        "max": 1
+      }
     ],
     "notes": [
       "Each operative other than GUNNER and WARRIOR can only be included once.",
@@ -637,7 +1429,6 @@
       "Up to one arc rifle, one plasma caliver, one transuranic arquebus across the team."
     ]
   },
-
   "Imperial Navy Breachers": {
     "size": 11,
     "selectionCount": 10,
@@ -648,21 +1439,65 @@
       ]
     },
     "operatives": [
-      { "name": "Armsman", "unique": false },
-      { "name": "Axejack", "unique": true },
-      { "name": "C.A.T. Unit", "unique": true, "halfSelection": true },
-      { "name": "Endurant", "unique": true },
-      { "name": "Gheistskull", "unique": true, "halfSelection": true },
-      { "name": "Grenadier", "unique": true },
-      { "name": "Gunner (navis las-volley)", "unique": false, "groupTag": "gunner" },
-      { "name": "Gunner (meltagun)", "unique": false, "groupTag": "gunner" },
-      { "name": "Gunner (plasma gun)", "unique": false, "groupTag": "gunner" },
-      { "name": "Hatchcutter", "unique": true },
-      { "name": "Surveyor", "unique": true },
-      { "name": "Void-Jammer", "unique": true }
+      {
+        "name": "Armsman",
+        "unique": false
+      },
+      {
+        "name": "Axejack",
+        "unique": true
+      },
+      {
+        "name": "C.A.T. Unit",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Endurant",
+        "unique": true
+      },
+      {
+        "name": "Gheistskull",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Grenadier",
+        "unique": true
+      },
+      {
+        "name": "Gunner (navis las-volley)",
+        "unique": false,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (meltagun)",
+        "unique": false,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (plasma gun)",
+        "unique": false,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Hatchcutter",
+        "unique": true
+      },
+      {
+        "name": "Surveyor",
+        "unique": true
+      },
+      {
+        "name": "Void-Jammer",
+        "unique": true
+      }
     ],
     "groupLimits": [
-      { "tag": "gunner", "max": 2 }
+      {
+        "tag": "gunner",
+        "max": 2
+      }
     ],
     "notes": [
       "Each operative other than ARMSMAN can only be included once.",
@@ -672,29 +1507,72 @@
       "C.A.T. UNIT and GHEISTSKULL each count as half a selection — you can select both and it counts as one selection total."
     ]
   },
-
   "Inquisitorial Agents": {
     "size": 7,
     "selectionCount": 5,
-    "leader": { "name": "Inquisitorial Agent Interrogator" },
+    "leader": {
+      "name": "Inquisitorial Agent Interrogator"
+    },
     "fixedOperatives": [
-      { "name": "Tome-Skull", "count": 1 }
+      {
+        "name": "Tome-Skull",
+        "count": 1
+      }
     ],
     "operatives": [
-      { "name": "Autosavant", "unique": true },
-      { "name": "Questkeeper", "unique": true },
-      { "name": "Death World Veteran", "unique": true },
-      { "name": "Enlightener", "unique": true },
-      { "name": "Hexorcist", "unique": true },
-      { "name": "Mystic", "unique": true },
-      { "name": "Penal Legionnaire", "unique": true },
-      { "name": "Pistolier", "unique": true },
-      { "name": "Gun Servitor (heavy bolter)", "unique": false, "groupTag": "gunServitor" },
-      { "name": "Gun Servitor (multi-melta)", "unique": false, "groupTag": "gunServitor" },
-      { "name": "Gun Servitor (plasma cannon)", "unique": false, "groupTag": "gunServitor" }
+      {
+        "name": "Autosavant",
+        "unique": true
+      },
+      {
+        "name": "Questkeeper",
+        "unique": true
+      },
+      {
+        "name": "Death World Veteran",
+        "unique": true
+      },
+      {
+        "name": "Enlightener",
+        "unique": true
+      },
+      {
+        "name": "Hexorcist",
+        "unique": true
+      },
+      {
+        "name": "Mystic",
+        "unique": true
+      },
+      {
+        "name": "Penal Legionnaire",
+        "unique": true
+      },
+      {
+        "name": "Pistolier",
+        "unique": true
+      },
+      {
+        "name": "Gun Servitor (heavy bolter)",
+        "unique": false,
+        "groupTag": "gunServitor"
+      },
+      {
+        "name": "Gun Servitor (multi-melta)",
+        "unique": false,
+        "groupTag": "gunServitor"
+      },
+      {
+        "name": "Gun Servitor (plasma cannon)",
+        "unique": false,
+        "groupTag": "gunServitor"
+      }
     ],
     "groupLimits": [
-      { "tag": "gunServitor", "max": 2 }
+      {
+        "tag": "gunServitor",
+        "max": 2
+      }
     ],
     "notes": [
       "1 TOME-SKULL is a mandatory fixed inclusion.",
@@ -705,7 +1583,6 @@
       "Cannot include more than one weapon with Piercing 2, and no more than three with Piercing X combined."
     ]
   },
-
   "Kasrkin": {
     "size": 10,
     "selectionCount": 9,
@@ -719,20 +1596,63 @@
       ]
     },
     "operatives": [
-      { "name": "Combat Medic", "unique": true },
-      { "name": "Demo-Trooper", "unique": true },
-      { "name": "Gunner (flamer)", "unique": true, "starred": true },
-      { "name": "Gunner (grenade launcher)", "unique": true, "starred": true },
-      { "name": "Gunner (hot-shot volley gun)", "unique": true, "starred": true },
-      { "name": "Gunner (meltagun)", "unique": true, "starred": true },
-      { "name": "Gunner (plasma gun)", "unique": true, "starred": true },
-      { "name": "Recon-Trooper", "unique": true },
-      { "name": "Sharpshooter", "unique": true, "starred": true },
-      { "name": "Trooper", "unique": false },
-      { "name": "Vox-Trooper", "unique": true, "starred": true }
+      {
+        "name": "Combat Medic",
+        "unique": true
+      },
+      {
+        "name": "Demo-Trooper",
+        "unique": true
+      },
+      {
+        "name": "Gunner (flamer)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Gunner (grenade launcher)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Gunner (hot-shot volley gun)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Gunner (meltagun)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Gunner (plasma gun)",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Recon-Trooper",
+        "unique": true
+      },
+      {
+        "name": "Sharpshooter",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Trooper",
+        "unique": false
+      },
+      {
+        "name": "Vox-Trooper",
+        "unique": true,
+        "starred": true
+      }
     ],
     "groupLimits": [
-      { "tag": "starred", "max": 4 }
+      {
+        "tag": "starred",
+        "max": 4
+      }
     ],
     "notes": [
       "Other than TROOPER operatives, your kill team can only include each operative on this list once.",
@@ -740,7 +1660,6 @@
       "A 'hot-shot weapon' is any ranged weapon with 'hot-shot' in its name."
     ]
   },
-
   "Kommandos": {
     "size": 10,
     "selectionCount": 9,
@@ -752,67 +1671,160 @@
       ]
     },
     "operatives": [
-      { "name": "Bomb Squig", "unique": true, "halfSelection": true },
-      { "name": "Boy", "unique": false },
-      { "name": "Breacha Boy", "unique": true },
-      { "name": "Burna Boy", "unique": true },
-      { "name": "Comms Boy", "unique": true },
-      { "name": "Dakka Boy", "unique": true },
-      { "name": "Grot", "unique": true, "halfSelection": true },
-      { "name": "Rokkit Boy", "unique": true },
-      { "name": "Slasha Boy", "unique": true },
-      { "name": "Snipa Boy", "unique": true }
+      {
+        "name": "Bomb Squig",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Boy",
+        "unique": false
+      },
+      {
+        "name": "Breacha Boy",
+        "unique": true
+      },
+      {
+        "name": "Burna Boy",
+        "unique": true
+      },
+      {
+        "name": "Comms Boy",
+        "unique": true
+      },
+      {
+        "name": "Dakka Boy",
+        "unique": true
+      },
+      {
+        "name": "Grot",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Rokkit Boy",
+        "unique": true
+      },
+      {
+        "name": "Slasha Boy",
+        "unique": true
+      },
+      {
+        "name": "Snipa Boy",
+        "unique": true
+      }
     ],
     "notes": [
       "Other than BOY operatives, your kill team can only include each operative on this list once.",
       "BOMB SQUIG and GROT each count as half a selection — you can select both and it counts as one selection total."
     ]
   },
-
   "Legionaries": {
     "size": 6,
     "selectionCount": 5,
     "leader": {
       "options": [
-        { "name": "Aspiring Champion", "weaponOptions": ["Plasma pistol or Tainted bolt pistol; Power fist or Power maul or Power weapon or Tainted chainsword"] },
-        { "name": "Chosen", "weaponOptions": ["Plasma pistol; Daemon blade", "Tainted bolt pistol; Daemon blade"] }
+        {
+          "name": "Aspiring Champion",
+          "weaponOptions": [
+            "Plasma pistol or Tainted bolt pistol; Power fist or Power maul or Power weapon or Tainted chainsword"
+          ]
+        },
+        {
+          "name": "Chosen",
+          "weaponOptions": [
+            "Plasma pistol; Daemon blade",
+            "Tainted bolt pistol; Daemon blade"
+          ]
+        }
       ]
     },
     "operatives": [
-      { "name": "Anointed", "unique": true },
-      { "name": "Balefire Acolyte", "unique": true },
-      { "name": "Butcher", "unique": true },
-      { "name": "Gunner (flamer)", "unique": true },
-      { "name": "Gunner (meltagun)", "unique": true },
-      { "name": "Gunner (plasma gun)", "unique": true },
-      { "name": "Heavy Gunner (heavy bolter)", "unique": true },
-      { "name": "Heavy Gunner (missile launcher)", "unique": true },
-      { "name": "Heavy Gunner (reaper chaincannon)", "unique": true },
-      { "name": "Icon Bearer", "unique": true },
-      { "name": "Shrivetalon", "unique": true },
-      { "name": "Warrior", "unique": false }
+      {
+        "name": "Anointed",
+        "unique": true
+      },
+      {
+        "name": "Balefire Acolyte",
+        "unique": true
+      },
+      {
+        "name": "Butcher",
+        "unique": true
+      },
+      {
+        "name": "Gunner (flamer)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (meltagun)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (plasma gun)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (heavy bolter)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (missile launcher)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (reaper chaincannon)",
+        "unique": true
+      },
+      {
+        "name": "Icon Bearer",
+        "unique": true
+      },
+      {
+        "name": "Shrivetalon",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Mandrakes": {
     "size": 9,
     "selectionCount": 8,
-    "leader": { "name": "Mandrake Nightfiend" },
+    "leader": {
+      "name": "Mandrake Nightfiend"
+    },
     "operatives": [
-      { "name": "Abyssal", "unique": true },
-      { "name": "Chooser Of The Flesh", "unique": true },
-      { "name": "Dirgemaw", "unique": true },
-      { "name": "Shadeweaver", "unique": true },
-      { "name": "Warrior", "unique": false }
+      {
+        "name": "Abyssal",
+        "unique": true
+      },
+      {
+        "name": "Chooser Of The Flesh",
+        "unique": true
+      },
+      {
+        "name": "Dirgemaw",
+        "unique": true
+      },
+      {
+        "name": "Shadeweaver",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Murderwing": {
     "size": 6,
     "selectionCount": 5,
@@ -824,21 +1836,44 @@
       ]
     },
     "operatives": [
-      { "name": "Champion", "unique": true },
-      { "name": "Curseclaw", "unique": true },
-      { "name": "Depredator", "unique": true },
-      { "name": "Huntmaster", "unique": true },
-      { "name": "Raptor", "unique": false },
-      { "name": "Shrieker", "unique": true },
-      { "name": "Skysear", "unique": true },
-      { "name": "Warp Talon", "unique": true }
+      {
+        "name": "Champion",
+        "unique": true
+      },
+      {
+        "name": "Curseclaw",
+        "unique": true
+      },
+      {
+        "name": "Depredator",
+        "unique": true
+      },
+      {
+        "name": "Huntmaster",
+        "unique": true
+      },
+      {
+        "name": "Raptor",
+        "unique": false
+      },
+      {
+        "name": "Shrieker",
+        "unique": true
+      },
+      {
+        "name": "Skysear",
+        "unique": true
+      },
+      {
+        "name": "Warp Talon",
+        "unique": true
+      }
     ],
     "notes": [
       "Other than RAPTOR operatives, your kill team can only include each operative on this list once.",
       "No more than two operatives total may have starred weapons (plasma pistol, meltagun, plasma gun) combined."
     ]
   },
-
   "Nemesis Claw": {
     "size": 6,
     "selectionCount": 5,
@@ -852,22 +1887,51 @@
       ]
     },
     "operatives": [
-      { "name": "Fearmonger", "unique": true },
-      { "name": "Gunner (flamer)", "unique": true },
-      { "name": "Gunner (meltagun)", "unique": true },
-      { "name": "Gunner (plasma gun)", "unique": true },
-      { "name": "Heavy Gunner (heavy bolter)", "unique": true },
-      { "name": "Heavy Gunner (missile launcher)", "unique": true },
-      { "name": "Screecher", "unique": true },
-      { "name": "Skinthief", "unique": true },
-      { "name": "Ventrilokar", "unique": true },
-      { "name": "Warrior", "unique": false }
+      {
+        "name": "Fearmonger",
+        "unique": true
+      },
+      {
+        "name": "Gunner (flamer)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (meltagun)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (plasma gun)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (heavy bolter)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (missile launcher)",
+        "unique": true
+      },
+      {
+        "name": "Screecher",
+        "unique": true
+      },
+      {
+        "name": "Skinthief",
+        "unique": true
+      },
+      {
+        "name": "Ventrilokar",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Novitiates": {
     "size": 10,
     "selectionCount": 9,
@@ -880,51 +1944,143 @@
       ]
     },
     "operatives": [
-      { "name": "Condemnor", "unique": true },
-      { "name": "Dialogus", "unique": true },
-      { "name": "Duellist", "unique": true },
-      { "name": "Exactor", "unique": true },
-      { "name": "Hospitaller", "unique": true },
-      { "name": "Penitent", "unique": true },
-      { "name": "Preceptor", "unique": true },
-      { "name": "Pronatus", "unique": true },
-      { "name": "Purgatus", "unique": false, "groupTag": "purgatus" },
-      { "name": "Reliquarius", "unique": true },
-      { "name": "Militant", "unique": false }
+      {
+        "name": "Condemnor",
+        "unique": true
+      },
+      {
+        "name": "Dialogus",
+        "unique": true
+      },
+      {
+        "name": "Duellist",
+        "unique": true
+      },
+      {
+        "name": "Exactor",
+        "unique": true
+      },
+      {
+        "name": "Hospitaller",
+        "unique": true
+      },
+      {
+        "name": "Penitent",
+        "unique": true
+      },
+      {
+        "name": "Preceptor",
+        "unique": true
+      },
+      {
+        "name": "Pronatus",
+        "unique": true
+      },
+      {
+        "name": "Purgatus",
+        "unique": false,
+        "groupTag": "purgatus"
+      },
+      {
+        "name": "Reliquarius",
+        "unique": true
+      },
+      {
+        "name": "Militant",
+        "unique": false
+      }
     ],
     "groupLimits": [
-      { "tag": "purgatus", "max": 2 }
+      {
+        "tag": "purgatus",
+        "max": 2
+      }
     ],
     "notes": [
       "Each operative other than MILITANT and PURGATUS can only be included once.",
       "Kill team can only include up to two PURGATUS operatives."
     ]
   },
-
   "Pathfinders": {
     "size": 12,
     "selectionCount": 11,
-    "leader": { "name": "Shas'Ui Pathfinder" },
+    "leader": {
+      "name": "Shas'Ui Pathfinder"
+    },
     "operatives": [
-      { "name": "Assault Grenadier", "unique": true },
-      { "name": "Blooded", "unique": true },
-      { "name": "Comms Specialist", "unique": true },
-      { "name": "Drone Controller", "unique": true },
-      { "name": "Marksman", "unique": true },
-      { "name": "MB3 Recon Drone", "unique": true, "selectionWeight": 2 },
-      { "name": "Medical Technician", "unique": true },
-      { "name": "MV1 Gun Drone", "unique": true },
-      { "name": "MV4 Shield Drone", "unique": true },
-      { "name": "MV7 Marker Drone", "unique": true },
-      { "name": "MV31 Pulse Accelerator Drone", "unique": true },
-      { "name": "MV33 Grav-Inhibitor Drone", "unique": true },
-      { "name": "Shas'la", "unique": false },
-      { "name": "Transpectral Interference", "unique": true },
-      { "name": "Weapons Expert (ion rifle)", "unique": false, "groupTag": "weaponsExpert" },
-      { "name": "Weapons Expert (rail rifle)", "unique": false, "groupTag": "weaponsExpert" }
+      {
+        "name": "Assault Grenadier",
+        "unique": true
+      },
+      {
+        "name": "Blooded",
+        "unique": true
+      },
+      {
+        "name": "Comms Specialist",
+        "unique": true
+      },
+      {
+        "name": "Drone Controller",
+        "unique": true
+      },
+      {
+        "name": "Marksman",
+        "unique": true
+      },
+      {
+        "name": "MB3 Recon Drone",
+        "unique": true,
+        "selectionWeight": 2
+      },
+      {
+        "name": "Medical Technician",
+        "unique": true
+      },
+      {
+        "name": "MV1 Gun Drone",
+        "unique": true
+      },
+      {
+        "name": "MV4 Shield Drone",
+        "unique": true
+      },
+      {
+        "name": "MV7 Marker Drone",
+        "unique": true
+      },
+      {
+        "name": "MV31 Pulse Accelerator Drone",
+        "unique": true
+      },
+      {
+        "name": "MV33 Grav-Inhibitor Drone",
+        "unique": true
+      },
+      {
+        "name": "Shas'la",
+        "unique": false
+      },
+      {
+        "name": "Transpectral Interference",
+        "unique": true
+      },
+      {
+        "name": "Weapons Expert (ion rifle)",
+        "unique": false,
+        "groupTag": "weaponsExpert"
+      },
+      {
+        "name": "Weapons Expert (rail rifle)",
+        "unique": false,
+        "groupTag": "weaponsExpert"
+      }
     ],
     "groupLimits": [
-      { "tag": "weaponsExpert", "max": 2 }
+      {
+        "tag": "weaponsExpert",
+        "max": 2
+      }
     ],
     "notes": [
       "Each operative other than SHAS'LA and WEAPONS EXPERT can only be included once.",
@@ -932,88 +2088,200 @@
       "MB3 RECON DRONE counts as two selections."
     ]
   },
-
   "Phobos Strike Team": {
     "size": 6,
     "selectionCount": 5,
     "leader": {
       "options": [
-        { "name": "Infiltrator Sergeant" },
-        { "name": "Incursor Sergeant" },
-        { "name": "Reiver Sergeant", "weaponOptions": ["Special issue bolt pistol; Combat knife", "Bolt carbine; Fists"] }
+        {
+          "name": "Infiltrator Sergeant"
+        },
+        {
+          "name": "Incursor Sergeant"
+        },
+        {
+          "name": "Reiver Sergeant",
+          "weaponOptions": [
+            "Special issue bolt pistol; Combat knife",
+            "Bolt carbine; Fists"
+          ]
+        }
       ]
     },
     "operatives": [
-      { "name": "Infiltrator Commsman", "unique": true },
-      { "name": "Infiltrator Helix Adept", "unique": true },
-      { "name": "Infiltrator Saboteur", "unique": true },
-      { "name": "Infiltrator Veteran", "unique": true },
-      { "name": "Infiltrator Voxbreaker", "unique": true },
-      { "name": "Infiltrator Warrior", "unique": true },
-      { "name": "Incursor Marksman", "unique": true },
-      { "name": "Incursor Minelayer", "unique": true },
-      { "name": "Incursor Warrior", "unique": true },
-      { "name": "Reiver Warrior", "unique": false }
+      {
+        "name": "Infiltrator Commsman",
+        "unique": true
+      },
+      {
+        "name": "Infiltrator Helix Adept",
+        "unique": true
+      },
+      {
+        "name": "Infiltrator Saboteur",
+        "unique": true
+      },
+      {
+        "name": "Infiltrator Veteran",
+        "unique": true
+      },
+      {
+        "name": "Infiltrator Voxbreaker",
+        "unique": true
+      },
+      {
+        "name": "Infiltrator Warrior",
+        "unique": true
+      },
+      {
+        "name": "Incursor Marksman",
+        "unique": true
+      },
+      {
+        "name": "Incursor Minelayer",
+        "unique": true
+      },
+      {
+        "name": "Incursor Warrior",
+        "unique": true
+      },
+      {
+        "name": "Reiver Warrior",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than REIVER WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Plague Marines": {
     "size": 6,
     "selectionCount": 5,
-    "leader": { "name": "Plague Marine Champion" },
+    "leader": {
+      "name": "Plague Marine Champion"
+    },
     "operatives": [
-      { "name": "Bombardier", "unique": true },
-      { "name": "Fighter", "unique": true },
-      { "name": "Heavy Gunner", "unique": true },
-      { "name": "Icon Bearer", "unique": true },
-      { "name": "Malignant Plaguecaster", "unique": true },
-      { "name": "Warrior", "unique": true }
+      {
+        "name": "Bombardier",
+        "unique": true
+      },
+      {
+        "name": "Fighter",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner",
+        "unique": true
+      },
+      {
+        "name": "Icon Bearer",
+        "unique": true
+      },
+      {
+        "name": "Malignant Plaguecaster",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": true
+      }
     ],
     "notes": [
       "Your kill team can only include each operative on this list once."
     ]
   },
-
   "Raveners": {
     "size": 5,
     "selectionCount": 4,
-    "leader": { "name": "Ravener Prime" },
+    "leader": {
+      "name": "Ravener Prime"
+    },
     "operatives": [
-      { "name": "Felltalon", "unique": true },
-      { "name": "Tremorscythe", "unique": true },
-      { "name": "Venomspitter", "unique": true },
-      { "name": "Warrior", "unique": false },
-      { "name": "Wrecker", "unique": true }
+      {
+        "name": "Felltalon",
+        "unique": true
+      },
+      {
+        "name": "Tremorscythe",
+        "unique": true
+      },
+      {
+        "name": "Venomspitter",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      },
+      {
+        "name": "Wrecker",
+        "unique": true
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Sanctifiers": {
     "size": 11,
     "selectionCount": 9,
-    "leader": { "name": "Sanctifier Confessor" },
+    "leader": {
+      "name": "Sanctifier Confessor"
+    },
     "fixedOperatives": [
-      { "name": "Sanctifier Cherub", "count": 1 }
+      {
+        "name": "Sanctifier Cherub",
+        "count": 1
+      }
     ],
     "operatives": [
-      { "name": "Conflagrator", "unique": true },
-      { "name": "Death Cult Assassin", "unique": true },
-      { "name": "Drill Abbot", "unique": true },
-      { "name": "Miraculist", "unique": true },
-      { "name": "Missionary (flamer)", "unique": true },
-      { "name": "Missionary (plasma gun)", "unique": true },
-      { "name": "Persecutor", "unique": true },
-      { "name": "Preacher", "unique": false, "groupTag": "preacher" },
-      { "name": "Reliquant", "unique": true },
-      { "name": "Salvationist", "unique": true }
+      {
+        "name": "Conflagrator",
+        "unique": true
+      },
+      {
+        "name": "Death Cult Assassin",
+        "unique": true
+      },
+      {
+        "name": "Drill Abbot",
+        "unique": true
+      },
+      {
+        "name": "Miraculist",
+        "unique": true
+      },
+      {
+        "name": "Missionary (flamer)",
+        "unique": true
+      },
+      {
+        "name": "Missionary (plasma gun)",
+        "unique": true
+      },
+      {
+        "name": "Persecutor",
+        "unique": true
+      },
+      {
+        "name": "Preacher",
+        "unique": false,
+        "groupTag": "preacher"
+      },
+      {
+        "name": "Reliquant",
+        "unique": true
+      },
+      {
+        "name": "Salvationist",
+        "unique": true
+      }
     ],
     "groupLimits": [
-      { "tag": "preacher", "max": 4 }
+      {
+        "tag": "preacher",
+        "max": 4
+      }
     ],
     "notes": [
       "Each operative other than PREACHER can only be included once.",
@@ -1022,7 +2290,6 @@
       "Cannot select an option including a brazier of holy fire more than once per battle."
     ]
   },
-
   "Scout Squad": {
     "size": 9,
     "selectionCount": 8,
@@ -1035,40 +2302,106 @@
       ]
     },
     "operatives": [
-      { "name": "Heavy Gunner (heavy bolter)", "unique": true },
-      { "name": "Heavy Gunner (missile launcher)", "unique": true },
-      { "name": "Hunter", "unique": true },
-      { "name": "Sniper", "unique": true },
-      { "name": "Tracker", "unique": true },
-      { "name": "Warrior (astartes shotgun)", "unique": false },
-      { "name": "Warrior (boltgun)", "unique": false },
-      { "name": "Warrior (combat blade)", "unique": false }
+      {
+        "name": "Heavy Gunner (heavy bolter)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner (missile launcher)",
+        "unique": true
+      },
+      {
+        "name": "Hunter",
+        "unique": true
+      },
+      {
+        "name": "Sniper",
+        "unique": true
+      },
+      {
+        "name": "Tracker",
+        "unique": true
+      },
+      {
+        "name": "Warrior (astartes shotgun)",
+        "unique": false
+      },
+      {
+        "name": "Warrior (boltgun)",
+        "unique": false
+      },
+      {
+        "name": "Warrior (combat blade)",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once.",
       "The two HEAVY GUNNER variants count as separate unique selections."
     ]
   },
-
   "Spectre Squad": {
     "size": 11,
     "selectionCount": 9,
-    "leader": { "name": "Spectre Squad Veteran Sergeant" },
+    "leader": {
+      "name": "Spectre Squad Veteran Sergeant"
+    },
     "fixedOperatives": [
-      { "name": "Spectre Squad Vox-Relay Beacon", "count": 1 }
+      {
+        "name": "Spectre Squad Vox-Relay Beacon",
+        "count": 1
+      }
     ],
     "operatives": [
-      { "name": "Field Medicae", "unique": true, "starred": true },
-      { "name": "Grenadier", "unique": true, "starred": true },
-      { "name": "Guide", "unique": true, "starred": true },
-      { "name": "Gunner (meltagun)", "unique": true },
-      { "name": "Gunner (plasma gun)", "unique": true },
-      { "name": "Heavy Gunner", "unique": true },
-      { "name": "Loader", "unique": true },
-      { "name": "Sharpshooter", "unique": true },
-      { "name": "Stub-Gunner", "unique": true },
-      { "name": "Trooper", "unique": false, "starred": true },
-      { "name": "Vox-Operator", "unique": true, "starred": true }
+      {
+        "name": "Field Medicae",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Grenadier",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Guide",
+        "unique": true,
+        "starred": true
+      },
+      {
+        "name": "Gunner (meltagun)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (plasma gun)",
+        "unique": true
+      },
+      {
+        "name": "Heavy Gunner",
+        "unique": true
+      },
+      {
+        "name": "Loader",
+        "unique": true
+      },
+      {
+        "name": "Sharpshooter",
+        "unique": true
+      },
+      {
+        "name": "Stub-Gunner",
+        "unique": true
+      },
+      {
+        "name": "Trooper",
+        "unique": false,
+        "starred": true
+      },
+      {
+        "name": "Vox-Operator",
+        "unique": true,
+        "starred": true
+      }
     ],
     "notes": [
       "Each operative other than TROOPER can only be included once.",
@@ -1076,7 +2409,6 @@
       "TROOPER weapon options: Lasrifle; Gun butt or Lascarbine; Gun butt."
     ]
   },
-
   "Tempestus Aquilon": {
     "size": 11,
     "selectionCount": 9,
@@ -1089,16 +2421,45 @@
       ]
     },
     "fixedOperatives": [
-      { "name": "Tempestus Aquilon Servo-Sentry", "count": 1, "weaponOptions": ["Flamer", "Grenade launcher", "Hot-shot volley gun"] }
+      {
+        "name": "Tempestus Aquilon Servo-Sentry",
+        "count": 1,
+        "weaponOptions": [
+          "Flamer",
+          "Grenade launcher",
+          "Hot-shot volley gun"
+        ]
+      }
     ],
     "operatives": [
-      { "name": "Grenadier", "unique": true },
-      { "name": "Gunfighter", "unique": true },
-      { "name": "Gunner (melta carbine)", "unique": true },
-      { "name": "Gunner (plasma carbine)", "unique": true },
-      { "name": "Marksman", "unique": true },
-      { "name": "Precursor", "unique": true },
-      { "name": "Trooper", "unique": false }
+      {
+        "name": "Grenadier",
+        "unique": true
+      },
+      {
+        "name": "Gunfighter",
+        "unique": true
+      },
+      {
+        "name": "Gunner (melta carbine)",
+        "unique": true
+      },
+      {
+        "name": "Gunner (plasma carbine)",
+        "unique": true
+      },
+      {
+        "name": "Marksman",
+        "unique": true
+      },
+      {
+        "name": "Precursor",
+        "unique": true
+      },
+      {
+        "name": "Trooper",
+        "unique": false
+      }
     ],
     "notes": [
       "1 SERVO-SENTRY is a mandatory fixed inclusion.",
@@ -1106,20 +2467,39 @@
       "Each operative other than TROOPER can only be included once."
     ]
   },
-
   "Vespid Stingwings": {
     "size": 11,
     "selectionCount": 9,
-    "leader": { "name": "Vespid Stingwing Strain Leader" },
+    "leader": {
+      "name": "Vespid Stingwing Strain Leader"
+    },
     "fixedOperatives": [
-      { "name": "Vespid Stingwing Oversight Drone", "count": 1 }
+      {
+        "name": "Vespid Stingwing Oversight Drone",
+        "count": 1
+      }
     ],
     "operatives": [
-      { "name": "Longsting", "unique": true },
-      { "name": "Shadestrain", "unique": true },
-      { "name": "Skyblast", "unique": true },
-      { "name": "Swarmguard", "unique": true },
-      { "name": "Warrior", "unique": false }
+      {
+        "name": "Longsting",
+        "unique": true
+      },
+      {
+        "name": "Shadestrain",
+        "unique": true
+      },
+      {
+        "name": "Skyblast",
+        "unique": true
+      },
+      {
+        "name": "Swarmguard",
+        "unique": true
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      }
     ],
     "notes": [
       "1 OVERSIGHT DRONE is a mandatory fixed inclusion.",
@@ -1127,7 +2507,6 @@
       "Other than WARRIOR operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Void-Dancer Troupe": {
     "size": 8,
     "selectionCount": 7,
@@ -1138,13 +2517,28 @@
       ]
     },
     "operatives": [
-      { "name": "Death Jester", "unique": true },
-      { "name": "Player", "unique": false },
-      { "name": "Shadowseer", "unique": true }
+      {
+        "name": "Death Jester",
+        "unique": true
+      },
+      {
+        "name": "Player",
+        "unique": false
+      },
+      {
+        "name": "Shadowseer",
+        "unique": true
+      }
     ],
     "weaponLimits": [
-      { "weapon": "Fusion pistol", "max": 1 },
-      { "weapon": "Neuro disruptor", "max": 1 }
+      {
+        "weapon": "Fusion pistol",
+        "max": 1
+      },
+      {
+        "weapon": "Neuro disruptor",
+        "max": 1
+      }
     ],
     "notes": [
       "Other than PLAYER operatives, your kill team can only include each operative on this list once.",
@@ -1152,35 +2546,87 @@
       "PLAYER weapon options: one of (Fusion pistol / Neuro disruptor / Shuriken pistol); one of (Blade / Caress / Embrace / Kiss)."
     ]
   },
-
   "Warp Coven": {
     "size": 5,
     "selectionCount": 5,
     "leader": {
       "name": "Sorcerer (must include at least one)",
       "options": [
-        { "name": "Sorcerer Of Destiny" },
-        { "name": "Sorcerer Of Tempyrion" },
-        { "name": "Sorcerer Of Warpfire" }
+        {
+          "name": "Sorcerer Of Destiny"
+        },
+        {
+          "name": "Sorcerer Of Tempyrion"
+        },
+        {
+          "name": "Sorcerer Of Warpfire"
+        }
       ]
     },
     "operatives": [
-      { "name": "Sorcerer Of Destiny", "unique": true, "halfSelection": true },
-      { "name": "Sorcerer Of Tempyrion", "unique": true, "halfSelection": true },
-      { "name": "Sorcerer Of Warpfire", "unique": true, "halfSelection": true },
-      { "name": "Rubric Marine Gunner (warpflamer)", "unique": true },
-      { "name": "Rubric Marine Gunner (soulreaper cannon)", "unique": true },
-      { "name": "Rubric Marine Icon Bearer", "unique": true },
-      { "name": "Rubric Marine Warrior", "unique": true },
-      { "name": "Tzaangor Champion (greataxe)", "unique": true },
-      { "name": "Tzaangor Champion (greatblade)", "unique": true },
-      { "name": "Tzaangor Horn Bearer", "unique": true, "halfSelection": true },
-      { "name": "Tzaangor Icon Bearer", "unique": true, "halfSelection": true },
-      { "name": "Tzaangor Warrior", "unique": false }
+      {
+        "name": "Sorcerer Of Destiny",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Sorcerer Of Tempyrion",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Sorcerer Of Warpfire",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Rubric Marine Gunner (warpflamer)",
+        "unique": true
+      },
+      {
+        "name": "Rubric Marine Gunner (soulreaper cannon)",
+        "unique": true
+      },
+      {
+        "name": "Rubric Marine Icon Bearer",
+        "unique": true
+      },
+      {
+        "name": "Rubric Marine Warrior",
+        "unique": true
+      },
+      {
+        "name": "Tzaangor Champion (greataxe)",
+        "unique": true
+      },
+      {
+        "name": "Tzaangor Champion (greatblade)",
+        "unique": true
+      },
+      {
+        "name": "Tzaangor Horn Bearer",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Tzaangor Icon Bearer",
+        "unique": true,
+        "halfSelection": true
+      },
+      {
+        "name": "Tzaangor Warrior",
+        "unique": false
+      }
     ],
     "weaponLimits": [
-      { "weapon": "Warpflame pistol", "max": 1 },
-      { "weapon": "Soulreaper cannon", "max": 1 }
+      {
+        "weapon": "Warpflame pistol",
+        "max": 1
+      },
+      {
+        "weapon": "Soulreaper cannon",
+        "max": 1
+      }
     ],
     "notes": [
       "No separate leader; kill team must include at least one SORCERER operative.",
@@ -1191,25 +2637,46 @@
       "Kill team can only include up to one warpflame pistol and one soulreaper cannon."
     ]
   },
-
   "Wolf Scouts": {
     "size": 6,
     "selectionCount": 5,
-    "leader": { "name": "Wolf Scout Fenrisian Wolf" },
+    "leader": {
+      "name": "Wolf Scout Fenrisian Wolf"
+    },
     "operatives": [
-      { "name": "Pack Leader", "unique": true },
-      { "name": "Fangbearer", "unique": true },
-      { "name": "Frosteye", "unique": true },
-      { "name": "Gunner", "unique": true },
-      { "name": "Trapmaster", "unique": true },
-      { "name": "Rune Priest Skjald", "unique": true },
-      { "name": "Hunter", "unique": false }
+      {
+        "name": "Pack Leader",
+        "unique": true
+      },
+      {
+        "name": "Fangbearer",
+        "unique": true
+      },
+      {
+        "name": "Frosteye",
+        "unique": true
+      },
+      {
+        "name": "Gunner",
+        "unique": true
+      },
+      {
+        "name": "Trapmaster",
+        "unique": true
+      },
+      {
+        "name": "Rune Priest Skjald",
+        "unique": true
+      },
+      {
+        "name": "Hunter",
+        "unique": false
+      }
     ],
     "notes": [
       "Other than HUNTER operatives, your kill team can only include each operative on this list once."
     ]
   },
-
   "Wrecka Krew": {
     "size": 8,
     "selectionCount": 5,
@@ -1221,16 +2688,40 @@
       ]
     },
     "fixedOperatives": [
-      { "name": "Wrecka Bomb Squig", "count": 2 }
+      {
+        "name": "Wrecka Bomb Squig",
+        "count": 2
+      }
     ],
     "operatives": [
-      { "name": "Breaka Boy Demolisha", "unique": true },
-      { "name": "Breaka Boy Fighter", "unique": false },
-      { "name": "Breaka Boy Krusha", "unique": true },
-      { "name": "Tankbusta Gunner ('eavy rokkit launcha)", "unique": false },
-      { "name": "Tankbusta Gunner (rokkit launcha)", "unique": false },
-      { "name": "Tankbusta Rokkiteer (pulsa rokkit)", "unique": true },
-      { "name": "Tankbusta Rokkiteer (rokkit rack)", "unique": true }
+      {
+        "name": "Breaka Boy Demolisha",
+        "unique": true
+      },
+      {
+        "name": "Breaka Boy Fighter",
+        "unique": false
+      },
+      {
+        "name": "Breaka Boy Krusha",
+        "unique": true
+      },
+      {
+        "name": "Tankbusta Gunner ('eavy rokkit launcha)",
+        "unique": false
+      },
+      {
+        "name": "Tankbusta Gunner (rokkit launcha)",
+        "unique": false
+      },
+      {
+        "name": "Tankbusta Rokkiteer (pulsa rokkit)",
+        "unique": true
+      },
+      {
+        "name": "Tankbusta Rokkiteer (rokkit rack)",
+        "unique": true
+      }
     ],
     "notes": [
       "2 WRECKA BOMB SQUIG operatives are mandatory fixed inclusions.",
@@ -1238,7 +2729,6 @@
       "Each operative other than BOMB SQUIG, BREAKA BOY FIGHTER and TANKBUSTA GUNNER can only be included once."
     ]
   },
-
   "Wyrmblade": {
     "size": 14,
     "selectionCount": 13,
@@ -1251,22 +2741,74 @@
       ]
     },
     "operatives": [
-      { "name": "Kelermorph", "unique": true, "selectionWeight": 2 },
-      { "name": "Locus", "unique": true, "selectionWeight": 2 },
-      { "name": "Gunner (flamer)", "unique": false, "groupTag": "gunner" },
-      { "name": "Gunner (grenade launcher)", "unique": false, "groupTag": "gunner" },
-      { "name": "Gunner (webber)", "unique": false, "groupTag": "gunner" },
-      { "name": "Heavy Gunner (heavy stubber)", "unique": false, "groupTag": "heavyGunner" },
-      { "name": "Heavy Gunner (mining laser)", "unique": false, "groupTag": "heavyGunner" },
-      { "name": "Heavy Gunner (seismic cannon)", "unique": false, "groupTag": "heavyGunner" },
-      { "name": "Icon Bearer", "unique": true },
-      { "name": "Sanctus Sniper", "unique": true, "selectionWeight": 2 },
-      { "name": "Sanctus Talon", "unique": true, "selectionWeight": 2 },
-      { "name": "Warrior", "unique": false }
+      {
+        "name": "Kelermorph",
+        "unique": true,
+        "selectionWeight": 2
+      },
+      {
+        "name": "Locus",
+        "unique": true,
+        "selectionWeight": 2
+      },
+      {
+        "name": "Gunner (flamer)",
+        "unique": false,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (grenade launcher)",
+        "unique": false,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Gunner (webber)",
+        "unique": false,
+        "groupTag": "gunner"
+      },
+      {
+        "name": "Heavy Gunner (heavy stubber)",
+        "unique": false,
+        "groupTag": "heavyGunner"
+      },
+      {
+        "name": "Heavy Gunner (mining laser)",
+        "unique": false,
+        "groupTag": "heavyGunner"
+      },
+      {
+        "name": "Heavy Gunner (seismic cannon)",
+        "unique": false,
+        "groupTag": "heavyGunner"
+      },
+      {
+        "name": "Icon Bearer",
+        "unique": true
+      },
+      {
+        "name": "Sanctus Sniper",
+        "unique": true,
+        "selectionWeight": 2
+      },
+      {
+        "name": "Sanctus Talon",
+        "unique": true,
+        "selectionWeight": 2
+      },
+      {
+        "name": "Warrior",
+        "unique": false
+      }
     ],
     "groupLimits": [
-      { "tag": "gunner", "max": 2 },
-      { "tag": "heavyGunner", "max": 2 }
+      {
+        "tag": "gunner",
+        "max": 2
+      },
+      {
+        "tag": "heavyGunner",
+        "max": 2
+      }
     ],
     "notes": [
       "Each operative other than WARRIOR can only be included once.",
@@ -1276,7 +2818,6 @@
       "WARRIOR operatives have Group Activation — when activated, must also activate one other ready friendly WARRIOR."
     ]
   },
-
   "XV26 Stealth Battlesuits": {
     "size": 7,
     "selectionCount": 4,
@@ -1288,24 +2829,76 @@
       ]
     },
     "fixedOperatives": [
-      { "name": "MV75 Marker Drone", "count": 1 },
-      { "name": "MV15 Gun Drone", "count": 1 }
+      {
+        "name": "MV75 Marker Drone",
+        "count": 1
+      },
+      {
+        "name": "MV15 Gun Drone",
+        "count": 1
+      }
     ],
     "operatives": [
-      { "name": "Designator", "unique": true },
-      { "name": "Infiltrator", "unique": false },
-      { "name": "Liberator", "unique": true },
-      { "name": "Lodestar", "unique": true },
-      { "name": "Neutraliser", "unique": true }
+      {
+        "name": "Designator",
+        "unique": true
+      },
+      {
+        "name": "Infiltrator",
+        "unique": false
+      },
+      {
+        "name": "Liberator",
+        "unique": true
+      },
+      {
+        "name": "Lodestar",
+        "unique": true
+      },
+      {
+        "name": "Neutraliser",
+        "unique": true
+      }
     ],
     "weaponLimits": [
-      { "weapon": "Fusion blaster", "max": 2 }
+      {
+        "weapon": "Fusion blaster",
+        "max": 2
+      }
     ],
     "notes": [
       "1 MV75 MARKER DRONE and 1 MV15 GUN DRONE are mandatory fixed inclusions.",
       "4 operatives selected from the pool.",
       "Each operative other than INFILTRATOR can only be included once.",
       "Kill team can only include up to two fusion blasters total."
+    ]
+  },
+  "Exodite Dragon Masters": {
+    "size": 5,
+    "selectionCount": 0,
+    "fixedOperatives": [
+      {
+        "name": "Clanblade",
+        "count": 1
+      },
+      {
+        "name": "Leystalker",
+        "count": 1
+      },
+      {
+        "name": "Stonesinger",
+        "count": 1
+      },
+      {
+        "name": "Drakolithe",
+        "count": 2
+      }
+    ],
+    "operatives": [],
+    "notes": [
+      "Entire roster is fixed — no selection pool. All operatives are mandatory.",
+      "1 CLANBLADE + 1 LEYSTALKER + 1 STONESINGER + 2 DRAKOLITHES.",
+      "This kill team has no Leader operative."
     ]
   }
 }
