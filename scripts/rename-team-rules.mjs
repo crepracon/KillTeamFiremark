@@ -4,6 +4,8 @@
 //   node scripts/rename-team-rules.mjs audit          -> Step 2: dry-run report for all PDFs, writes nothing
 //   node scripts/rename-team-rules.mjs apply           -> Step 3: writes CONFIRMED (+ approved REVIEW via --approve)
 //   node scripts/rename-team-rules.mjs apply --approve=<parsedName>,<parsedName>  -> also apply specific REVIEW rows
+//   Add --src=<folder> to any mode to read PDFs from <folder> instead of the
+//   default "Killteam Team Rules" (e.g. a staging folder of freshly downloaded files).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +14,8 @@ import { PDFParse } from 'pdf-parse';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SRC_DIR = path.join(ROOT, 'Killteam Team Rules');
+const srcArg = process.argv.find((a) => a.startsWith('--src='));
+const SRC_DIR = srcArg ? path.resolve(ROOT, srcArg.slice('--src='.length)) : path.join(ROOT, 'Killteam Team Rules');
 const DEST_DIR = path.join(ROOT, 'public', 'rules');
 const TEAMS_PATH = path.join(ROOT, 'src', 'data', 'kt24_teams.json');
 
