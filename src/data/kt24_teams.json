@@ -3879,7 +3879,7 @@
           {
             "cost": null,
             "name": "Obelisk Node Control",
-            "text": "Whenever this operative would perform a mission action (excluding Retrieve, Approved Ops 2025), if it requires this operative to control an objective marker, you can instead determine control from one of your OBELISK NODE markers (see Obelisk Node Matrix faction rule).\r Whenever this operative would perform the Operate Hatch action, you can open or close a hatchway thats access point is within 1\" of one of your OBELISK NODE markers instead.\r Note that you must still fulfil the Operate Hatch action’s conditions."
+            "text": "Whenever this operative would perform a mission action (excluding Pick Up Marker or Retrieve, Approved Ops 2025), if it requires this operative to control an objective marker, you can instead determine control from one of your OBELISK NODE markers (see Obelisk Node Matrix faction rule).\r Whenever this operative would perform the Operate Hatch action, you can open or close a hatchway thats access point is within 1\" of one of your OBELISK NODE markers instead.\r Note that you must still fulfil the Operate Hatch action’s conditions."
           },
           {
             "cost": null,
@@ -4115,7 +4115,7 @@
           {
             "cost": null,
             "name": "*Dimensional Banishment",
-            "text": "After this operative uses this weapon, if you inflicted damage or retained any critical successes, if the target wasn’t incapacitated, roll 2D6: if the result is higher than the target’s remaining wounds, the target is incapacitated (taking precedence over rules that prevent incapacitation, e.g. Medic!, FELLGOR RAVAGER Frenzy) and your opponent cannot place a Reanimation marker (HIEROTEK CIRCLE ) for that operative, if relevant."
+            "text": "After this operative uses this weapon, if you inflicted damage or retained any critical successes, if the target wasn’t incapacitated, roll 2D6: if the result is higher than the target’s remaining wounds, the target is incapacitated (taking precedence over rules that prevent incapacitation, e.g. Medic!, FELLGOR RAVAGER Frenzy) and your opponent cannot place a Reanimation marker (HIEROTEK CIRCLE ) for that operative, if relevant. This rule has no effect if the target is a NEMESIS operative or Red Terror NPO."
           },
           {
             "cost": null,
@@ -28656,7 +28656,7 @@
         "apl": 3,
         "move": 7,
         "save": 5,
-        "wounds": 21,
+        "wounds": 19,
         "weapons": [
           {
             "id": "TYR-RAV-PRM-TB",
@@ -28715,7 +28715,7 @@
         "apl": 3,
         "move": 7,
         "save": 5,
-        "wounds": 20,
+        "wounds": 18,
         "weapons": [
           {
             "id": "TYR-RAV-FTL-PT",
@@ -28767,7 +28767,7 @@
           {
             "cost": "[1AP]",
             "name": "Toxic Lunge",
-            "text": "- Select one enemy operative within 2\" of this operative. Alternatively, if this operative is underground, select one enemy operative on your TUNNEL. Inflict D3+2 damage on that enemy operative and it gains one of your Poison tokens (if it doesn’t already have one).\n- This operative can perform this action while underground (this takes precedence over the normal Burrow rules)."
+            "text": "- Select one enemy operative visible to and within 2\" of this operative. If enemy operatives are within control range of this operative, you cannot select an enemy operative that isn’t. Alternatively, if this operative is underground, select one enemy operative on your TUNNEL. Inflict D3+2 damage on that enemy operative and it gains one of your Poison tokens (if it doesn’t already have one).\r - This operative can perform this action while underground (this takes precedence over the normal Burrow rules)."
           },
           {
             "cost": null,
@@ -28784,7 +28784,7 @@
         "apl": 3,
         "move": 7,
         "save": 5,
-        "wounds": 20,
+        "wounds": 18,
         "weapons": [
           {
             "id": "TYR-RAV-TRS-PT",
@@ -28843,7 +28843,7 @@
         "apl": 3,
         "move": 7,
         "save": 5,
-        "wounds": 20,
+        "wounds": 18,
         "weapons": [
           {
             "id": "TYR-RAV-VSP-PT",
@@ -28922,7 +28922,7 @@
         "apl": 3,
         "move": 7,
         "save": 5,
-        "wounds": 20,
+        "wounds": 18,
         "weapons": [
           {
             "id": "TYR-RAV-WAR-PT",
@@ -28976,7 +28976,7 @@
         "apl": 3,
         "move": 7,
         "save": 4,
-        "wounds": 20,
+        "wounds": 18,
         "weapons": [
           {
             "id": "TYR-RAV-WRK-BM",
@@ -29049,7 +29049,7 @@
         "name": "Whipcord Emergence",
         "type": "strategy",
         "cp": 1,
-        "text": "Whenever an operative is shooting a friendly RAVENER operative:\n\n- f that friendly operative has performed the Burrow action during that turning point, you can re-roll one of your defence dice.\n- f that friendly operative is on your TUNNEL, you can re-roll any of your defence dice.\n"
+        "text": "Whenever an operative is shooting a friendly RAVENER operative:\r \r - f that friendly operative has performed the Burrow action during that turning point, you can re-roll one of your defence dice.\r - f that friendly operative is on your TUNNEL, you can re-roll any of your defence dice results of one result.\r "
       },
       {
         "id": "TYR-RAV-S-WOOS",
@@ -29057,20 +29057,6 @@
         "type": "strategy",
         "cp": 1,
         "text": "Select one friendly RAVENER operative in the killzone. That friendly operative can immediately perform a free Burrow action. If it’s within 2\" of your TUNNEL, it can immediately perform a free Fall Back or Reposition action before it does so."
-      },
-      {
-        "id": "TYR-RAV-T-BS",
-        "name": "Burrowing Strike",
-        "type": "firefight",
-        "cp": 1,
-        "text": "Use this firefight ploy when a friendly RAVENER operative performs the Burrow action. Before that operative is removed from the killzone, or after setting it up on your TUNNEL, inflict D3+1 damage on each enemy operative within its control range (roll separately for each).\nYou cannot use this ploy in the Strategy phase, or during a FELLTALON operative’s activation or counteraction if it performs the Toxic Lunge action (and vice versa)."
-      },
-      {
-        "id": "TYR-RAV-T-DF",
-        "name": "Death Frenzy",
-        "type": "firefight",
-        "cp": 1,
-        "text": "Use this firefight ploy when a friendly RAVENER operative is incapacitated. Before that operative is removed from the killzone, inflict D3 damage on each enemy operative within its control range (roll separately for each).\nIf that friendly operative is a VENOMSPITTER that’s currently benefitting from the effects of its Distend Dorsal Sac action, inflict 2D3 damage instead."
       },
       {
         "id": "TYR-RAV-T-SE",
@@ -29085,6 +29071,20 @@
         "type": "firefight",
         "cp": 1,
         "text": "Use this firefight ploy when an enemy operative is performing the Fight action and selects a friendly RAVENER operative on your TUNNEL to fight against.\nIn the Resolve Attack Dice step of that sequence, you resolve the first attack dice (i.e. defender instead of attacker)."
+      },
+      {
+        "id": "TYR-RAV-T-BS",
+        "name": "Burrowing Strike",
+        "type": "firefight",
+        "cp": 1,
+        "text": "Use this firefight ploy when a friendly RAVENER operative performs the Burrow action. Before that operative is removed from the killzone, or after setting it up on your TUNNEL, inflict D3+1 damage on each enemy operative within its control range (roll separately for each).\nYou cannot use this ploy in the Strategy phase, or during a FELLTALON operative’s activation or counteraction if it performs the Toxic Lunge action (and vice versa)."
+      },
+      {
+        "id": "TYR-RAV-T-DF",
+        "name": "Death Frenzy",
+        "type": "firefight",
+        "cp": 1,
+        "text": "Use this firefight ploy when a friendly RAVENER operative is incapacitated. Before that operative is removed from the killzone, inflict D3 damage on each enemy operative within its control range (roll separately for each).\nIf that friendly operative is a VENOMSPITTER that’s currently benefitting from the effects of its Distend Dorsal Sac action, inflict 2D3 damage instead."
       }
     ],
     "equipment": [

@@ -1,13 +1,32 @@
 #!/usr/bin/env node
-// Transforms vjosset/killteamjson kt24_v4_raw.json → src/data/kt24_teams.json
-// Run via: npm run update-data
-// Credit: dataset by vjosset (https://github.com/vjosset/killteamjson)
+// Refreshes src/data/kt24_teams.json from KTDash (https://ktdash.app),
+// by Vincent Josset — the successor to vjosset/killteamjson, which
+// stopped updating on May 31 2026.
+//
+// Usage:
+//   npm run update-data                          -> dry run: fetch + transform + write a
+//                                                    change report, but do NOT touch
+//                                                    src/data/kt24_teams.json or kt24_meta.json
+//   npm run update-data -- --apply                -> write src/data/kt24_teams.json (all non-SPEC
+//                                                    teams) and src/data/kt24_meta.json
+//   npm run update-data -- --apply --only=NEC-CAN,TYR-RAV
+//                                                  -> only replace these killteamIds in
+//                                                    kt24_teams.json; leaves kt24_meta.json
+//                                                    alone (the rest of the library wasn't refreshed)
+//
+// Always sends exactly ONE request to the API (?full=y already includes
+// every team's operatives/ploys/equipment — no per-team loop needed).
 
 const fs = require("fs");
 const path = require("path");
 
-const RAW = path.join(__dirname, "../src/data/kt24_v4_raw.json");
-const OUT = path.join(__dirname, "../src/data/kt24_teams.json");
+const ROOT = path.join(__dirname, "..");
+const TEAMS_PATH = path.join(ROOT, "src", "data", "kt24_teams.json");
+const META_PATH = path.join(ROOT, "src", "data", "kt24_meta.json");
+const RULES_DIR = path.join(ROOT, "public", "rules");
+const STAGING_PATH = path.join(ROOT, "data", ".ktdash-raw-staging.json");
+const REPORT_PATH = path.join(ROOT, "data", "update-report-2026-12.md");
+const API_URL = "https://ktdash.app/api/killteams?full=y";
 
 const FACTION_NAMES = {
   IMP: "Imperium",
@@ -20,38 +39,55 @@ const FACTION_NAMES = {
   VOT: "Leagues of Votann",
 };
 
-// Mission-pack specials that aren't playable kill teams
-const EXCLUDE = new Set(["SPEC-NPO", "SPEC-AMB", "SPEC-ARCH", "SPEC-TITUS"]);
+const args = process.argv.slice(2);
+const APPLY = args.includes("--apply");
+const onlyArg = args.find((a) => a.startsWith("--only="));
+const ONLY = onlyArg ? new Set(onlyArg.slice("--only=".length).split(",").filter(Boolean)) : null;
 
-function parseMove(s) {
-  // "6\"" → 6
-  return parseInt(s, 10) || 6;
+/* ------------------------------------------------------------------ */
+/* text normalization (mirrors src/lib/ruleSignature.js normalizeText) */
+/* so formatting-only differences never show up as a "change" below.  */
+/* ------------------------------------------------------------------ */
+function normalizeText(value) {
+  if (value === null || value === undefined) return "";
+  return String(value)
+    .replace(/[‘’‚‛]/g, "'")
+    .replace(/[“”„‟]/g, '"')
+    .replace(/[‐‑‒–—―]/g, "-")
+    .replace(/\*\*/g, "")
+    .replace(/[*_`]/g, "")
+    .replace(/^[ \t]*[-•][ \t]+/gm, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+/g, " ")
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .trim();
 }
+const normField = (v) => (v === null || v === undefined ? "" : normalizeText(String(v)));
+const differs = (a, b) => normalizeText(a) !== normalizeText(b) && normField(a) !== normField(b);
 
-function parseSave(s) {
-  // "3+" → 3
-  return parseInt(s, 10) || 4;
-}
+/* ------------------------------------------------------------------ */
+/* transform: KTDash team shape -> this app's Team model              */
+/* (field names match the old vjosset/killteamjson raw shape, so this */
+/* is unchanged from the previous version of this script)             */
+/* ------------------------------------------------------------------ */
+function parseMove(s) { return parseInt(s, 10) || 6; }
+function parseSave(s) { return parseInt(s, 10) || 4; }
 
 function parseRangeFromWR(wr) {
   const m = (wr || "").match(/Rng\s+(\d+)"/i);
   return m ? parseInt(m[1], 10) : null;
 }
-
 function parseWeaponRulesFromWR(wr) {
   if (!wr) return "";
-  // Strip "Rng X"" and surrounding commas/spaces, keep the weapon special rules
   let r = wr.replace(/Rng\s+\d+"\s*/gi, "").trim();
   r = r.replace(/^[,\s]+|[,\s]+$/g, "").trim();
   return r;
 }
-
 function rangeCategory(wepType, rangeInches) {
   if (wepType === "M") return "melee";
   if (rangeInches === null || rangeInches <= 12) return "short";
   return "long";
 }
-
 function transformWeapons(wep) {
   const type = wep.wepType === "R" ? "ranged" : "melee";
   const parentWR = (wep.profiles && wep.profiles[0] && wep.profiles[0].WR) || "";
@@ -64,7 +100,6 @@ function transformWeapons(wep) {
     const p = wep.profiles[0];
     return [{ id: wep.wepId, name: wep.wepName, type, rc: parentRc, atk: p.ATK || "", skill: p.HIT || "", dmg: p.DMG || "", rules: parseWeaponRulesFromWR(parentWR) }];
   }
-  // Multiple profiles → one weapon entry per profile
   return wep.profiles.map((p) => {
     const wr = p.WR || parentWR;
     return {
@@ -79,7 +114,6 @@ function transformWeapons(wep) {
     };
   });
 }
-
 function transformOperative(op) {
   const weapons = (op.weapons || []).flatMap(transformWeapons);
   const abilities = (op.abilities || []).map((a) => ({
@@ -87,7 +121,6 @@ function transformOperative(op) {
     name: (a.abilityName || "").trim(),
     text: (a.description || "").trim(),
   }));
-
   return {
     id: op.opTypeId,
     name: op.opTypeName,
@@ -101,31 +134,20 @@ function transformOperative(op) {
     notes: "",
   };
 }
-
 function transformPloy(p) {
   return {
     id: p.ployId,
     name: p.ployName,
-    // "S" = Strategic (strategy phase), "T" = Tactical (firefight phase)
     type: p.ployType === "S" ? "strategy" : "firefight",
-    cp: 1, // not present in dataset; KT3e standard is 1 CP
+    cp: 1,
     text: p.description || "",
   };
 }
-
 function transformEquipment(e) {
-  return {
-    id: e.eqId,
-    name: e.eqName,
-    text: e.description || "",
-  };
+  return { id: e.eqId, name: e.eqName, text: e.description || "" };
 }
-
 function transformKillTeam(kt) {
-  const operatives = (kt.opTypes || [])
-    .filter((op) => op.isOpType === true)
-    .map(transformOperative);
-
+  const operatives = (kt.opTypes || []).filter((op) => op.isOpType === true).map(transformOperative);
   return {
     id: kt.killteamId,
     name: kt.killteamName,
@@ -137,15 +159,191 @@ function transformKillTeam(kt) {
   };
 }
 
-console.log("Reading", RAW);
-const raw = JSON.parse(fs.readFileSync(RAW, "utf8"));
+function hasRulesPdf(killteamId) {
+  return fs.existsSync(path.join(RULES_DIR, `${killteamId}.pdf`));
+}
 
-const teams = raw
-  .filter((kt) => !EXCLUDE.has(kt.killteamId))
-  .map(transformKillTeam);
+/* ------------------------------------------------------------------ */
+/* diffing, for the change report                                     */
+/* ------------------------------------------------------------------ */
+function diffOperatives(oldOps, newOps) {
+  const lines = [];
+  const oldById = new Map(oldOps.map((o) => [o.id, o]));
+  const newById = new Map(newOps.map((o) => [o.id, o]));
+  for (const [id, newOp] of newById) {
+    const oldOp = oldById.get(id);
+    if (!oldOp) { lines.push(`  - **${newOp.name}**: new operative type`); continue; }
+    const statChanges = [];
+    for (const [key, label] of [["apl", "APL"], ["move", "Move"], ["save", "Save"], ["wounds", "Wounds"]]) {
+      if (differs(oldOp[key], newOp[key])) statChanges.push(`${label} ${oldOp[key]} -> ${newOp[key]}`);
+    }
+    if (statChanges.length) lines.push(`  - **${newOp.name}**: ${statChanges.join(", ")}`);
 
-fs.writeFileSync(OUT, JSON.stringify(teams, null, 2));
+    const oldW = new Map(oldOp.weapons.map((w) => [w.id, w]));
+    const newW = new Map(newOp.weapons.map((w) => [w.id, w]));
+    for (const [wid, nw] of newW) {
+      const ow = oldW.get(wid);
+      if (!ow) { lines.push(`  - **${newOp.name}** — new weapon: ${nw.name}`); continue; }
+      const wChanges = [];
+      for (const [key, label] of [["atk", "ATK"], ["skill", "HIT"], ["dmg", "DMG"], ["rules", "Rules"]]) {
+        if (differs(ow[key], nw[key])) wChanges.push(`${label} "${ow[key]}" -> "${nw[key]}"`);
+      }
+      if (wChanges.length) lines.push(`  - **${newOp.name}** — ${nw.name}: ${wChanges.join(", ")}`);
+    }
+    for (const [wid, ow] of oldW) {
+      if (!newW.has(wid)) lines.push(`  - **${newOp.name}** — weapon removed: ${ow.name}`);
+    }
 
-const sizeMB = (fs.statSync(OUT).size / 1024 / 1024).toFixed(2);
-console.log(`✓ Wrote ${teams.length} kill teams → ${OUT} (${sizeMB} MB)`);
-teams.forEach((t) => console.log(`  ${t.id.padEnd(16)} ${t.name} (${t.operatives.length} ops, ${t.ploys.length} ploys, ${t.equipment.length} equip)`));
+    const oldA = new Map(oldOp.abilities.map((a) => [a.name, a]));
+    const newA = new Map(newOp.abilities.map((a) => [a.name, a]));
+    for (const [name, na] of newA) {
+      const oa = oldA.get(name);
+      if (!oa) { lines.push(`  - **${newOp.name}** — new ability: ${name}`); continue; }
+      if (differs(oa.text, na.text) || differs(oa.cost, na.cost)) lines.push(`  - **${newOp.name}** — ${name}: text updated`);
+    }
+    for (const [name] of oldA) {
+      if (!newA.has(name)) lines.push(`  - **${newOp.name}** — ability removed: ${name}`);
+    }
+  }
+  for (const [id, oldOp] of oldById) {
+    if (!newById.has(id)) lines.push(`  - **${oldOp.name}**: operative type removed`);
+  }
+  return lines;
+}
+
+function diffNamedList(oldList, newList, kindLabel) {
+  const lines = [];
+  const oldById = new Map(oldList.map((x) => [x.id, x]));
+  const newById = new Map(newList.map((x) => [x.id, x]));
+  for (const [id, n] of newById) {
+    const o = oldById.get(id);
+    if (!o) { lines.push(`  - new ${kindLabel}: ${n.name}`); continue; }
+    if (differs(o.text, n.text) || differs(o.name, n.name) || (n.type && differs(o.type, n.type))) {
+      lines.push(`  - ${kindLabel} changed: ${n.name}`);
+    }
+  }
+  for (const [id, o] of oldById) {
+    if (!newById.has(id)) lines.push(`  - ${kindLabel} removed: ${o.name}`);
+  }
+  return lines;
+}
+
+function diffTeam(oldTeam, newTeam) {
+  const lines = [];
+  if (differs(oldTeam.name, newTeam.name)) lines.push(`  - Name changed: "${oldTeam.name}" -> "${newTeam.name}"`);
+  if (differs(oldTeam.faction, newTeam.faction)) lines.push(`  - Faction changed: "${oldTeam.faction}" -> "${newTeam.faction}"`);
+  lines.push(...diffOperatives(oldTeam.operatives, newTeam.operatives));
+  lines.push(...diffNamedList(oldTeam.ploys, newTeam.ploys, "ploy"));
+  lines.push(...diffNamedList(oldTeam.equipment, newTeam.equipment, "equipment"));
+  return lines;
+}
+
+/* ------------------------------------------------------------------ */
+/* main                                                                */
+/* ------------------------------------------------------------------ */
+async function main() {
+  console.log(`Fetching ${API_URL} ...`);
+  const res = await fetch(API_URL, { headers: { "User-Agent": "KillTeamFiremark-data-refresh (personal, non-commercial)" } });
+  if (!res.ok) {
+    console.error(`FETCH FAILED: HTTP ${res.status} ${res.statusText}`);
+    process.exit(1);
+  }
+  const raw = await res.json();
+
+  // --- validate shape before touching anything ---
+  if (!Array.isArray(raw)) {
+    console.error("STOPPING: expected the API to return an array of kill teams, got:", typeof raw);
+    process.exit(1);
+  }
+  const bad = raw.filter((kt) => typeof kt.killteamId !== "string" || !Array.isArray(kt.opTypes) || !Array.isArray(kt.ploys) || !Array.isArray(kt.equipments));
+  if (bad.length > 0) {
+    console.error(`STOPPING: ${bad.length} of ${raw.length} entries are missing killteamId/opTypes/ploys/equipments.`);
+    console.error("First bad entry's keys:", Object.keys(bad[0] || {}));
+    process.exit(1);
+  }
+  console.log(`Response OK: ${raw.length} kill team entries, all with the expected shape.`);
+
+  fs.mkdirSync(path.dirname(STAGING_PATH), { recursive: true });
+  fs.writeFileSync(STAGING_PATH, JSON.stringify(raw, null, 2));
+  console.log(`Saved raw response -> ${STAGING_PATH}`);
+
+  const nonSpec = raw.filter((kt) => !kt.killteamId.startsWith("SPEC-"));
+  const specCount = raw.length - nonSpec.length;
+  console.log(`Excluding ${specCount} SPEC- (mission-pack/NPO) entries: ${raw.filter((kt) => kt.killteamId.startsWith("SPEC-")).map((k) => k.killteamId).join(", ")}`);
+
+  const newTeams = nonSpec.map(transformKillTeam).map((t) => ({
+    ...t,
+    rulesPdf: hasRulesPdf(t.id) ? `/rules/${t.id}.pdf` : undefined,
+  }));
+
+  const oldTeams = JSON.parse(fs.readFileSync(TEAMS_PATH, "utf8"));
+  const oldById = new Map(oldTeams.map((t) => [t.id, t]));
+  const newById = new Map(newTeams.map((t) => [t.id, t]));
+
+  const added = [...newById.keys()].filter((id) => !oldById.has(id));
+  const removed = [...oldById.keys()].filter((id) => !newById.has(id));
+  const changedReports = [];
+  for (const [id, newTeam] of newById) {
+    const oldTeam = oldById.get(id);
+    if (!oldTeam) continue;
+    const lines = diffTeam(oldTeam, newTeam);
+    if (lines.length) changedReports.push({ id, name: newTeam.name, lines });
+  }
+
+  const fetchedAt = new Date().toISOString().slice(0, 10);
+  let md = `# KTDash data refresh — ${fetchedAt}\n\n`;
+  md += `Source: ${API_URL}\nFetched: ${fetchedAt}\n\n`;
+  md += `${nonSpec.length} kill teams (of ${raw.length} total; ${specCount} SPEC- entries excluded).\n\n`;
+  if (added.length) {
+    md += `## Added (${added.length})\n\n`;
+    for (const id of added) md += `- **${newById.get(id).name}** (${id})\n`;
+    md += `\n`;
+  }
+  if (removed.length) {
+    md += `## Removed (${removed.length})\n\n`;
+    for (const id of removed) md += `- **${oldById.get(id).name}** (${id})\n`;
+    md += `\n`;
+  }
+  md += `## Changed (${changedReports.length} of ${newById.size - added.length} matched teams)\n\n`;
+  for (const r of changedReports) {
+    md += `### ${r.name} (${r.id})\n\n`;
+    md += r.lines.join("\n") + "\n\n";
+  }
+  if (changedReports.length === 0) md += "_No rules-affecting changes detected in matched teams (formatting-only differences are ignored)._\n";
+
+  fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true });
+  fs.writeFileSync(REPORT_PATH, md);
+  console.log(`Wrote change report -> ${REPORT_PATH}`);
+  console.log(`Added: ${added.length}, Removed: ${removed.length}, Changed: ${changedReports.length}`);
+
+  if (!APPLY) {
+    console.log("\nDry run only — src/data/kt24_teams.json and kt24_meta.json were NOT touched. Pass --apply to write.");
+    return;
+  }
+
+  if (ONLY) {
+    console.log(`Applying only: ${[...ONLY].join(", ")}`);
+    const merged = oldTeams.map((t) => (ONLY.has(t.id) && newById.has(t.id) ? newById.get(t.id) : t));
+    for (const id of ONLY) {
+      if (!merged.some((t) => t.id === id) && newById.has(id)) merged.push(newById.get(id));
+    }
+    const missing = [...ONLY].filter((id) => !newById.has(id));
+    if (missing.length) console.warn(`WARNING: --only listed ids not found in the fetched data: ${missing.join(", ")}`);
+    fs.writeFileSync(TEAMS_PATH, JSON.stringify(merged, null, 2) + "\n");
+    console.log(`Wrote ${TEAMS_PATH} (${ONLY.size} team(s) replaced, rest left as-is).`);
+    console.log("kt24_meta.json NOT updated — only part of the library was refreshed.");
+    return;
+  }
+
+  fs.writeFileSync(TEAMS_PATH, JSON.stringify(newTeams, null, 2) + "\n");
+  console.log(`Wrote ${TEAMS_PATH} (${newTeams.length} teams).`);
+
+  const meta = { source: "KTDash (https://ktdash.app) by Vincent Josset", dataVersion: fetchedAt, fetchedAt };
+  fs.writeFileSync(META_PATH, JSON.stringify(meta, null, 2) + "\n");
+  console.log(`Wrote ${META_PATH}.`);
+}
+
+main().catch((e) => {
+  console.error("FAILED:", e);
+  process.exit(1);
+});
