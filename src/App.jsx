@@ -14,8 +14,8 @@ import archetypesMap from "./data/kt24_archetypes.json";
 import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
 import ktMeta from "./data/kt24_meta.json";
-import baselineFingerprints from "./data/kt24_fingerprints_base.json";
-import { fingerprintTeam, teamContentHash } from "./lib/fingerprint.js";
+import baselineFingerprints from "./data/kt24_rules_baseline.json";
+import { fingerprintTeam, teamContentHash } from "./lib/ruleSignature.js";
 
 /* ------------------------------------------------------------------ */
 /* storage                                                            */

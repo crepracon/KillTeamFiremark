@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates src/data/kt24_fingerprints_base.json — a snapshot of the
+// Generates src/data/kt24_rules_baseline.json — a snapshot of the
 // rules-fingerprint for every team in src/data/kt24_teams.json at a
 // known point in time (the "baseline" dataset).
 //
@@ -19,11 +19,11 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { fingerprintTeam } from "../src/lib/fingerprint.js";
+import { fingerprintTeam } from "../src/lib/ruleSignature.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEAMS_PATH = path.join(__dirname, "../src/data/kt24_teams.json");
-const OUT_PATH = path.join(__dirname, "../src/data/kt24_fingerprints_base.json");
+const OUT_PATH = path.join(__dirname, "../src/data/kt24_rules_baseline.json");
 
 const DEFAULT_DATA_VERSION = "2026-05-31";
 const arg = process.argv.find((a) => a.startsWith("--data-version="));
