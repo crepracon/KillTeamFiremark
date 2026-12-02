@@ -1646,8 +1646,8 @@ const TERRAIN_RULES = [
   { name: "Heavy", desc: "Cover and obscure (only one by 1 terrain)." },
   { name: "Light", desc: "Cover only." },
   { name: "Accessible", desc: "1\" for moving through." },
-  { name: "Vantage", desc: "2\" lower Engaged: Accurate 1. 4\" lower Engaged: Accurate 2. 2\" lower Concealed & in Light Cover: ignore Cover but retain 1 Crit Sv or 2 Sv. Vantage floor is light cover. Ignore heavy parts for obscuring op on vantage." },
-  { name: "Climb", desc: "Within 1\" of climbable terrain. Vertical distance min 2\", can't stop midway or dash." },
+  { name: "Vantage", desc: "2\" lower Engaged: Accurate 1. 4\" lower Engaged: Accurate 2. 2\" lower Concealed & in Light Cover: ignore Cover but retain 1 Crit Sv or 2 Sv. Shot from below: cover is Light or Heavy depending on the parapet terrain in front of the vantage operative, not always Light." },
+  { name: "Climb", desc: "Within 1\" of climbable terrain. Vertical distance min 2\", can't stop midway or dash. Ladders can't boost you beyond their span to reach a higher ledge in a single Reposition." },
   { name: "Drop", desc: "Move complete from terrain, move vertical distance down (first 2\" for free)." },
   { name: "Jump", desc: "Move up to 4\" horizontally and straight, can jump on terrain 1\" higher." },
 ];
@@ -1878,6 +1878,8 @@ function RulesView() {
                 <div className="rules-sub" style={{ fontSize: 15, marginTop: 6, marginBottom: 2 }}>Concealed (in Light Cover):</div>
                 <div className="rules-step-pt">- Auto-retain 1 Crit Save</div>
                 <div className="rules-step-pt">- Or 2 Normal Saves</div>
+                <div className="rules-sub" style={{ fontSize: 15, marginTop: 6, marginBottom: 2 }}>Shot from below:</div>
+                <div className="rules-step-pt">- Cover is Light or Heavy depending on the parapet terrain and target line (not fixed)</div>
               </div>
             </div>
           </div>
