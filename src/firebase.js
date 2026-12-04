@@ -26,6 +26,32 @@ export function getPlayerId() {
   return id;
 }
 
+// Turn a Firebase failure into something a player can act on.
+export function describeOnlineError(e) {
+  const msg = String((e && (e.code || e.message)) || e || "");
+  if (/permission/i.test(msg)) {
+    return "The online database refused access (permission denied). Its access rules need updating in the Firebase console.";
+  }
+  if (/timed out|network|offline|disconnect/i.test(msg)) {
+    return "Couldn't reach the online database — check your internet connection and try again.";
+  }
+  return `Online game error: ${msg || "unknown problem"}`;
+}
+
+// Firebase queues writes while offline instead of failing, so give up
+// after a while rather than leaving a button stuck on "Creating…".
+export function withTimeout(promise, ms = 15000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), ms)),
+  ]);
+}
+
+export function isOnlineError(e) {
+  const msg = String((e && (e.code || e.message)) || "");
+  return /permission[_ ]denied|firebase/i.test(msg);
+}
+
 export function generateGameCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
