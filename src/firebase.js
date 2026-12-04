@@ -66,6 +66,11 @@ function normalizeSide(side) {
     ...op,
     weapons: op.weapons ? deepNormalize(op.weapons) : [],
     abilities: op.abilities ? deepNormalize(op.abilities) : [],
+    // Firebase drops empty arrays and the app may write effects as objects.
+    aplEffects: Array.isArray(op.aplEffects) ? op.aplEffects.filter(Boolean)
+      : op.aplEffects && typeof op.aplEffects === "object" ? Object.values(op.aplEffects).filter(Boolean)
+      : [],
+    apSpent: Number.isFinite(op.apSpent) ? op.apSpent : 0,
   }));
   return {
     ...side,
@@ -89,5 +94,11 @@ export function normalizeGame(raw) {
   const log = raw.log
     ? Object.values(raw.log).sort((a, b) => (b.ts || 0) - (a.ts || 0))
     : [];
-  return { ...raw, sides, log };
+  // Snapshot kept so Back can undo a mis-tapped "next turning point".
+  let undoAdvance = null;
+  if (raw.undoAdvance && raw.undoAdvance.sides) {
+    const undoSides = deepNormalize(raw.undoAdvance.sides);
+    if (Array.isArray(undoSides)) undoAdvance = { tp: raw.undoAdvance.tp, sides: undoSides.map(normalizeSide) };
+  }
+  return { ...raw, sides, log, undoAdvance };
 }

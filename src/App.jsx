@@ -2343,7 +2343,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
       cp: t.cpStart, vp: 0, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
       tacOps: [], scoredTacOps: [],
       ploys: t.ploys, equipment: t.equipment.filter((e) => e.selected),
-      ops: t.operatives.map((o) => ({ ...o, cur: o.wounds, activated: false })),
+      ops: t.operatives.map((o) => ({ ...o, cur: o.wounds, activated: false, baseApl: o.apl || 0, apSpent: 0, aplEffects: [] })),
     };
   };
 
@@ -2538,7 +2538,6 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
   const [active, setActive] = useState(0);
   const [showRules, setShowRules] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const [aplBonuses, setAplBonuses] = useState({});
   const [perPlayerDice, setPerPlayerDice] = useState(() => game.sides.map(() => ({ open: false, count: 4, type: 6, results: [] })));
   const updateDice = (patch) => {
     setPerPlayerDice(prev => prev.map((d, i) => i === active ? { ...d, ...patch } : d));
@@ -2568,16 +2567,55 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
     }
   };
 
-  useEffect(() => { setAplBonuses({}); }, [game.tp]);
+  // Games started before baseApl existed: fill it in once. (Game state only —
+  // saved teams are read, never written.)
+  const backfilledFor = useRef(null);
+  useEffect(() => {
+    const key = gameId || "local";
+    if (backfilledFor.current === key) return;
+    const filled = backfillBaseApl(game, teams);
+    backfilledFor.current = key;
+    if (!filled) return;
+    if (gameId) {
+      const updates = {};
+      filled.sides.forEach((s, i) => s.ops.forEach((o, j) => {
+        if (Number.isFinite(game.sides[i].ops[j].baseApl)) return;
+        updates[`sides/${i}/ops/${j}/baseApl`] = o.baseApl;
+        updates[`sides/${i}/ops/${j}/apSpent`] = o.apSpent;
+      }));
+      fbUpdate(fbRef(db, `games/${gameId}`), updates);
+    } else {
+      setGame((g) => backfillBaseApl(g, teams) || g);
+    }
+  }, [game, teams, gameId]);
 
-  const grantApl = (targetId, prevTargetId, delta) => {
-    setAplBonuses(prev => {
-      const next = { ...prev };
-      if (prevTargetId) next[prevTargetId] = (next[prevTargetId] || 0) - delta;
-      if (targetId) next[targetId] = (next[targetId] || 0) + delta;
-      return next;
-    });
+  // Change one operative's APL effects. It may be on any side (abilities can
+  // target enemies), so it's addressed by side index + operative id — two
+  // players running the same saved team share operative ids.
+  const updateAplEffects = (sideIdx, opId, fn) => {
+    const side = game.sides[sideIdx];
+    const opIdx = side ? side.ops.findIndex((o) => o.id === opId) : -1;
+    if (opIdx < 0) return;
+    if (gameId) {
+      const next = fn(opAplEffects(side.ops[opIdx]), side.ops[opIdx]);
+      fbSet(fbRef(db, `games/${gameId}/sides/${sideIdx}/ops/${opIdx}/aplEffects`), next.length ? next : null);
+    } else {
+      setGame((g) => ({
+        ...g,
+        sides: g.sides.map((s, j) => (j !== sideIdx ? s : {
+          ...s, ops: s.ops.map((o) => (o.id === opId ? { ...o, aplEffects: fn(opAplEffects(o), o) } : o)),
+        })),
+      }));
+    }
   };
+  const addAplEffect = (sideIdx, opId, delta, until, source) => {
+    const target = game.sides[sideIdx]?.ops.find((o) => o.id === opId);
+    if (!target) return;
+    updateAplEffects(sideIdx, opId, (effects) => [...effects, makeAplEffect(target, delta, until, source)]);
+    log(`${delta > 0 ? "+1" : "−1"} APL on ${game.sides[sideIdx].name} · ${target.name} (${APL_UNTIL_LABEL[until]})${source ? ` — ${source}` : ""}`);
+  };
+  const removeAplEffect = (sideIdx, opId, effectId) =>
+    updateAplEffects(sideIdx, opId, (effects) => effects.filter((e) => e.id !== effectId));
 
   const gameOver = game.phase === "completed";
 
@@ -2587,50 +2625,70 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
       if (game.phase === "initiative") {
         fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy" });
       } else if (game.phase === "strategy") {
-        fbUpdate(fbRef(db, `games/${gameId}`), { phase: "firefight" });
+        fbUpdate(fbRef(db, `games/${gameId}`), { phase: "firefight", undoAdvance: null });
       } else if (game.tp >= 4) {
         // End of TP4 firefight → complete the battle
         const finalSides = awardCaptureVps(game.sides);
-        const updates = { phase: "completed" };
+        const updates = { phase: "completed", undoAdvance: null };
         finalSides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
         fbUpdate(fbRef(db, `games/${gameId}`), updates);
       } else {
         const newTp = game.tp + 1;
-        const sided = awardCaptureVps(game.sides);
-        const newSides = sided.map((s) => ({ ...s, usedPloys: [], activePloys: [], ops: s.ops.map((o) => ({ ...o, activated: false, usedActions: [], usedAbilities: [] })) }));
-        const updates = { tp: newTp, phase: "strategy" };
+        const newSides = readySidesForNewTurningPoint(awardCaptureVps(game.sides));
+        // Keep the sides exactly as they were, so Back can undo a mis-tap.
+        const updates = { tp: newTp, phase: "strategy", undoAdvance: { tp: game.tp, sides: game.sides } };
         newSides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
         fbUpdate(fbRef(db, `games/${gameId}`), updates);
         fbPush(fbRef(db, `games/${gameId}/log`), { id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() });
       }
     } else {
       setGame((g) => {
+        const { undoAdvance, ...rest } = g;
         if (g.phase === "initiative") return { ...g, phase: "strategy" };
-        if (g.phase === "strategy") return { ...g, phase: "firefight" };
+        if (g.phase === "strategy") return { ...rest, phase: "firefight" };
         if (g.tp >= 4) {
           // End of TP4 firefight → complete the battle
-          return { ...g, phase: "completed", sides: awardCaptureVps(g.sides) };
+          return { ...rest, phase: "completed", sides: awardCaptureVps(g.sides) };
         }
         const newTp = g.tp + 1;
-        const sided = awardCaptureVps(g.sides);
         return {
           ...g, tp: newTp, phase: "strategy",
-          sides: sided.map((s) => ({ ...s, usedPloys: [], activePloys: [], ops: s.ops.map((o) => ({ ...o, activated: false, usedActions: [], usedAbilities: [] })) })),
+          sides: readySidesForNewTurningPoint(awardCaptureVps(g.sides)),
+          undoAdvance: { tp: g.tp, sides: g.sides },
           log: [{ id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() }, ...g.log],
         };
       });
     }
   };
 
+  // Back from the Strategy phase we just advanced into: put every side back
+  // exactly as it was (this also takes back the capture-point VPs).
+  const canUndoAdvance = (g) =>
+    g.phase === "strategy" && g.undoAdvance && g.undoAdvance.tp === g.tp - 1 && Array.isArray(g.undoAdvance.sides) && g.undoAdvance.sides.length === g.sides.length;
+
   const retreatPhase = () => {
     if (gameId) {
       if (game.phase === "initiative") return;
+      if (canUndoAdvance(game)) {
+        const updates = { tp: game.undoAdvance.tp, phase: "firefight", undoAdvance: null };
+        game.undoAdvance.sides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
+        fbUpdate(fbRef(db, `games/${gameId}`), updates);
+        fbPush(fbRef(db, `games/${gameId}/log`), { id: uid(), tp: game.undoAdvance.tp, phase: "firefight", text: `↩ Back to Turning Point ${game.undoAdvance.tp} (new turning point undone)`, ts: Date.now() });
+        return;
+      }
       if (game.phase === "firefight") fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy" });
       else if (game.tp <= 1) fbUpdate(fbRef(db, `games/${gameId}`), { phase: "initiative" });
       else fbUpdate(fbRef(db, `games/${gameId}`), { tp: game.tp - 1, phase: "firefight" });
     } else {
       setGame((g) => {
         if (g.phase === "initiative") return g;
+        if (canUndoAdvance(g)) {
+          const { undoAdvance, ...rest } = g;
+          return {
+            ...rest, tp: undoAdvance.tp, phase: "firefight", sides: undoAdvance.sides,
+            log: [{ id: uid(), tp: undoAdvance.tp, phase: "firefight", text: `↩ Back to Turning Point ${undoAdvance.tp} (new turning point undone)`, ts: Date.now() }, ...g.log],
+          };
+        }
         if (g.phase === "firefight") return { ...g, phase: "strategy" };
         if (g.tp <= 1) return { ...g, phase: "initiative" };
         return { ...g, tp: g.tp - 1, phase: "firefight" };
@@ -2737,9 +2795,10 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         onAddTacOp={(op) => patchSide(active, (s) => ({ ...s, tacOps: [...(s.tacOps || []), op] }))}
         onRemoveTacOp={(id) => patchSide(active, (s) => ({ ...s, tacOps: (s.tacOps || []).filter(o => o.id !== id), scoredTacOps: (s.scoredTacOps || []).filter(x => x !== id) }))}
         onScoreTacOp={(id) => patchSide(active, (s) => { const sc = s.scoredTacOps || []; return { ...s, scoredTacOps: sc.includes(id) ? sc.filter(x => x !== id) : [...sc, id] }; })}
-        aplBonuses={aplBonuses}
-        onAplBonus={grantApl}
-        enemyOps={game.sides.filter((_, i) => i !== active).flatMap(s => s.ops)}
+        sideIdx={active}
+        otherSides={game.sides.map((s, i) => ({ sideIdx: i, name: s.name, ops: s.ops })).filter((x) => x.sideIdx !== active)}
+        onAddAplEffect={addAplEffect}
+        onRemoveAplEffect={removeAplEffect}
         tp={game.tp}
         phase={game.phase}
         showRules={showRules}
@@ -2845,7 +2904,7 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp, pickOnly = 
   );
 }
 
-function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, aplBonuses, onAplBonus, enemyOps, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, readOnly = false, ownsSide = true }) {
+function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, readOnly = false, ownsSide = true }) {
   const [sideNotesOpen, setSideNotesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [pinnedOpId, setPinnedOpId] = useState(null);
@@ -3135,11 +3194,11 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
                   <OperativeCard op={o}
                     cp={side.cp}
                     onCp={onCp}
-                    tp={tp}
-                    aplBonus={aplBonuses[o.id] || 0}
+                    sideIdx={sideIdx}
                     friendlyOps={side.ops.filter(x => x.id !== o.id)}
-                    enemyOps={enemyOps}
-                    onAplBonus={onAplBonus}
+                    otherSides={otherSides}
+                    onAddAplEffect={onAddAplEffect}
+                    onRemoveAplEffect={onRemoveAplEffect}
                     activatedOpName={activatedOp ? activatedOp.name : null}
                     onChange={(patch) => onOp(o.id, patch)}
                     onLog={(t) => log(`${side.name} · ${o.name}: ${t}`)} />
@@ -3170,16 +3229,129 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
   );
 }
 
-const APL_GRANT_RX = /add 1 to (its|that operative's) APL stat/i;
-const APL_DEBUFF_RX = /subtract 1 from (its|that operative's) APL stat/i;
+// ── APL tracking ──────────────────────────────────────────────────────
+// Each game operative carries:
+//   baseApl    – its normal APL stat (stamped at game start, never changed in play)
+//   apSpent    – AP spent this turning point with the −/+ buttons (reset each TP)
+//   aplEffects – [{ id, delta: +1|-1, until, source, pending? }]
+// Firebase drops empty arrays and zero-length objects, so always read these
+// through the helpers below rather than touching the fields directly.
+const APL_UNTIL_LABEL = {
+  activation: "until its activation ends",
+  nextActivation: "until its next activation ends",
+  turningPoint: "until the turning point ends",
+  battle: "until the battle ends",
+};
 
-function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, aplBonus, friendlyOps, enemyOps, onAplBonus }) {
+const opStatus = (op) => op.status || (op.activated ? "activated" : "ready");
+const opIsDown = (op) => op.cur <= 0 || opStatus(op) === "unalived";
+const opBaseApl = (op) => (Number.isFinite(op.baseApl) ? op.baseApl : (op.apl || 0));
+const opApSpent = (op) => (Number.isFinite(op.apSpent) ? Math.max(0, op.apSpent) : 0);
+const opAplEffects = (op) => {
+  const e = op.aplEffects;
+  if (Array.isArray(e)) return e.filter(Boolean);
+  if (e && typeof e === "object") return Object.values(e).filter(Boolean);
+  return [];
+};
+// Core rules: APL changes total at most ±1 from its normal APL.
+const opAplModifier = (op) => Math.max(-1, Math.min(1, opAplEffects(op).reduce((n, e) => n + (e.delta > 0 ? 1 : e.delta < 0 ? -1 : 0), 0)));
+const opEffectiveApl = (op) => Math.max(0, opBaseApl(op) + opAplModifier(op));
+
+// A new effect on an operative that's mid-activation shouldn't let that
+// activation count as "its next activation".
+const makeAplEffect = (op, delta, until, source) => ({
+  id: uid(), delta: delta > 0 ? 1 : -1, until, source: source || "",
+  ...(until === "nextActivation" && opStatus(op) === "activated" ? { pending: true } : {}),
+});
+
+// Called when an operative's activation ends (it leaves "Activated", or the TP ends).
+const endActivationEffects = (effects) =>
+  effects
+    .filter((e) => e.until !== "activation" && !(e.until === "nextActivation" && !e.pending))
+    .map((e) => (e.pending ? (({ pending, ...rest }) => rest)(e) : e));
+
+// Strategy phase, Ready step: "Each player readies all friendly operatives."
+function readySidesForNewTurningPoint(sides) {
+  return sides.map((s) => ({
+    ...s, usedPloys: [], activePloys: [],
+    ops: s.ops.map((o) => {
+      if (opIsDown(o)) return o;
+      let effects = opAplEffects(o);
+      if (opStatus(o) === "activated") effects = endActivationEffects(effects);
+      effects = effects.filter((e) => e.until === "nextActivation" || e.until === "battle");
+      return { ...o, status: "ready", activated: false, usedActions: [], usedAbilities: [], apSpent: 0, aplEffects: effects };
+    }),
+  }));
+}
+
+// Finds a "+1 / −1 APL" effect in ability text. Covers straight and curly
+// apostrophes and "its / this / that / the (enemy|friendly) operative's" and
+// "this and that operative's APL stats".
+const APL_CHANGE_RX = /\b(add 1 to|subtract 1 from)\s+(its|this and that operative['’]s|(?:this|that|the)(?: enemy| friendly)? operative['’]s)\s+APL stats?\b/i;
+function parseAplChange(text) {
+  if (!text) return null;
+  const m = APL_CHANGE_RX.exec(text);
+  if (!m) return null;
+  const delta = /^add/i.test(m[1]) ? 1 : -1;
+  const who = m[2].toLowerCase().replace(/’/g, "'");
+  const target = who.startsWith("this and that") ? "selfAndFriendly"
+    : who.startsWith("this ") ? "self"
+    : who.includes("enemy") ? "enemy"
+    : who.includes("friendly") ? "friendly"
+    : "any";
+  // Look only at the sentence the effect sits in to work out its duration.
+  const before = text.slice(0, m.index);
+  const start = Math.max(before.lastIndexOf("."), before.lastIndexOf("\n")) + 1;
+  const tail = text.slice(m.index);
+  const endRel = tail.search(/[.\n]/);
+  const sentence = text.slice(start, m.index + (endRel < 0 ? tail.length : endRel));
+  const until = /next activation/i.test(sentence) ? "nextActivation"
+    : /\bbattle\b/i.test(sentence) ? "battle"
+    : /turning point/i.test(sentence) ? "turningPoint"
+    : /\b(that|its|this|the|their) activation/i.test(sentence) ? "activation"
+    : "nextActivation";
+  return { delta, target, until };
+}
+
+// Fills in baseApl for games started before it existed. Looks for the same
+// operative in the player's saved teams, then the library datacard, then
+// falls back to the current APL. Any APL the old −/+ buttons took away is
+// carried over as AP spent this turning point, so it comes back at the next one.
+function backfillBaseApl(game, teams) {
+  if (!game?.sides) return null;
+  let changed = false;
+  const sides = game.sides.map((side) => {
+    if (!side?.ops) return side;
+    const ktId = resolveKtId(side.teamName || "", side.killteamId);
+    const lib = libraryTeams.find((l) => l.id === ktId) || libraryTeams.find((l) => l.name === side.teamName);
+    const ops = side.ops.map((op) => {
+      if (Number.isFinite(op.baseApl)) return op;
+      changed = true;
+      let base = null;
+      for (const t of teams || []) {
+        const saved = (t.operatives || []).find((x) => x.id === op.id);
+        if (saved && Number.isFinite(saved.apl)) { base = saved.apl; break; }
+      }
+      if (base == null && lib) {
+        const libOp = (lib.operatives || []).find((lo) => lo.name === (op.libraryName || op.name));
+        if (libOp && Number.isFinite(libOp.apl)) base = libOp.apl;
+      }
+      if (base == null) base = op.apl || 0;
+      const lowered = Math.max(0, base - (op.apl || 0));
+      return { ...op, baseApl: base, apSpent: opApSpent(op) + lowered };
+    });
+    return { ...side, ops };
+  });
+  return changed ? { ...game, sides } : null;
+}
+
+function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx, friendlyOps, otherSides, onAddAplEffect, onRemoveAplEffect }) {
   const [activationError, setActivationError] = useState(false);
   const [openAbilities, setOpenAbilities] = useState(new Set());
-  const [abilityGrants, setAbilityGrants] = useState({});
   const [notesOpen, setNotesOpen] = useState(false);
-
-  useEffect(() => { setAbilityGrants({}); }, [tp]);
+  const [effectFormOpen, setEffectFormOpen] = useState(false);
+  const [newEffectDelta, setNewEffectDelta] = useState(1);
+  const [newEffectUntil, setNewEffectUntil] = useState("turningPoint");
 
   const usedActionsArr = op.usedActions || [];
   const usedAbilitiesArr = op.usedAbilities || [];
@@ -3199,7 +3371,14 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
     onChange({ usedActions: next });
   };
 
-  const displayApl = Math.max(0, (op.apl || 0) + (aplBonus || 0) - usedAbilitiesArr.length - usedActionsArr.length);
+  const effectiveApl = opEffectiveApl(op);
+  const apSpent = opApSpent(op);
+  const aplEffects = opAplEffects(op);
+  const displayApl = Math.max(0, effectiveApl - apSpent - usedAbilitiesArr.length - usedActionsArr.length);
+  // −/+ next to APL spend or refund AP for this turning point only; the
+  // operative's actual APL stat never changes.
+  const spendAp = () => { if (displayApl > 0) onChange({ apSpent: apSpent + 1 }); };
+  const refundAp = () => { if (apSpent > 0) onChange({ apSpent: apSpent - 1 }); };
 
   const wounds = op.wounds || 1;
   const half = Math.ceil(wounds / 2);
@@ -3230,6 +3409,8 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
     setActivationError(false);
     const patch = { status: s, activated: s === "activated" };
     if ((s === "ready" || s === "activated") && healthDown) patch.cur = 1;
+    // Leaving "Activated" ends its activation: expire activation-length APL effects.
+    if (status === "activated" && s !== "activated") patch.aplEffects = endActivationEffects(aplEffects);
     onChange(patch);
     onLog(s);
   };
@@ -3279,14 +3460,40 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
         <div className="op-stats">
           <span style={{display:"flex",alignItems:"center",gap:2}}>
             <Zap size={24} className="stat-icon" />
-            <button className="apl-adj-btn" onClick={() => onChange({ apl: Math.max(0, op.apl - 1) })} aria-label="decrease APL"><Minus size={11} /></button>
-            <span className={"stat-val" + (displayApl < (op.apl || 0) ? " stat-depleted" : "")}>{displayApl}</span>
-            <button className="apl-adj-btn" onClick={() => onChange({ apl: op.apl + 1 })} aria-label="increase APL"><Plus size={11} /></button>
+            <button className="apl-adj-btn" onClick={spendAp} disabled={displayApl <= 0} aria-label="spend 1 AP" title="Spend 1 AP (this turning point)"><Minus size={11} /></button>
+            <span className={"stat-val" + (displayApl < effectiveApl ? " stat-depleted" : "")} title={`APL stat ${effectiveApl} (normal ${opBaseApl(op)}) · ${displayApl} AP left this turning point`}>{displayApl}</span>
+            <button className="apl-adj-btn" onClick={refundAp} disabled={apSpent <= 0} aria-label="refund 1 AP" title="Give back 1 AP spent with −"><Plus size={11} /></button>
             <span className="stat-lbl">APL</span>
           </span>
           <span><Footprints size={24} className="stat-icon" /><span className="stat-val">{op.move}"{injured ? <em className="pen">−2</em> : ""}</span><span className="stat-lbl">Move</span></span>
           <span><Shield size={24} className="stat-icon" /><span className="stat-val">{op.save}+</span><span className="stat-lbl">Save</span></span>
         </div>
+        <div className="apl-effects">
+          {aplEffects.map((e) => (
+            <span key={e.id} className={"apl-effect-chip " + (e.delta > 0 ? "up" : "down")} title={e.source || "Added by hand"}>
+              {e.delta > 0 ? "+1" : "−1"} APL · {APL_UNTIL_LABEL[e.until] || e.until}
+              <button className="apl-effect-x" onClick={() => onRemoveAplEffect && onRemoveAplEffect(sideIdx, op.id, e.id)} aria-label="remove APL effect"><X size={11} /></button>
+            </span>
+          ))}
+          <button className={"apl-effect-add" + (effectFormOpen ? " on" : "")} onClick={() => setEffectFormOpen((v) => !v)}>
+            {effectFormOpen ? <X size={11} /> : <Plus size={11} />} APL effect
+          </button>
+        </div>
+        {effectFormOpen && (
+          <div className="apl-effect-form">
+            <div className="seg">
+              <button className={"seg-btn" + (newEffectDelta > 0 ? " on" : "")} onClick={() => setNewEffectDelta(1)}>+1</button>
+              <button className={"seg-btn" + (newEffectDelta < 0 ? " on" : "")} onClick={() => setNewEffectDelta(-1)}>−1</button>
+            </div>
+            <select className="apl-target-select" value={newEffectUntil} onChange={(e) => setNewEffectUntil(e.target.value)}>
+              {Object.entries(APL_UNTIL_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </select>
+            <button className="btn btn-amber apl-effect-go" onClick={() => {
+              onAddAplEffect && onAddAplEffect(sideIdx, op.id, newEffectDelta, newEffectUntil, "");
+              setEffectFormOpen(false);
+            }}>Add</button>
+          </div>
+        )}
         <div className="vantage-group">
           <div className="vantage-btns">
             {[1, 2].map(v => (
@@ -3426,22 +3633,49 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, tp, apl
                 {effectiveOpen.has(i) && a.text && (
                   <div className="op-ability-body">{highlightMods(a.text)}</div>
                 )}
-                {effectiveOpen.has(i) && (APL_GRANT_RX.test(a.text || '') || APL_DEBUFF_RX.test(a.text || '')) && (() => {
-                  const isGrant = APL_GRANT_RX.test(a.text || '');
-                  const targets = isGrant ? (friendlyOps || []) : (enemyOps || []);
-                  const delta = isGrant ? 1 : -1;
+                {effectiveOpen.has(i) && (() => {
+                  const change = parseAplChange(a.text);
+                  if (!change || !onAddAplEffect) return null;
+                  const { delta, target, until } = change;
+                  const source = `${op.name}: ${a.name}`;
+                  const lbl = `${delta > 0 ? "+1" : "−1"} APL · ${APL_UNTIL_LABEL[until]}`;
+                  const apply = (sIdx, opId) => onAddAplEffect(sIdx, opId, delta, until, source);
+                  if (target === "self") {
+                    return (
+                      <div className="apl-target-row">
+                        <span className="apl-target-lbl">{lbl}</span>
+                        <button className="apl-effect-add" onClick={() => apply(sideIdx, op.id)}>Apply to this operative</button>
+                      </div>
+                    );
+                  }
+                  // Target lists: live operatives only, as "sideIdx:opId".
+                  const live = (ops) => (ops || []).filter((o) => !opIsDown(o));
+                  const mine = { label: "This kill team", options: [
+                    ...(target === "selfAndFriendly" ? [] : [{ value: `${sideIdx}:${op.id}`, name: `${op.name} (this operative)` }]),
+                    ...live(friendlyOps).map((o) => ({ value: `${sideIdx}:${o.id}`, name: o.name })),
+                  ] };
+                  const theirs = (otherSides || []).map((s) => ({ label: s.name, options: live(s.ops).map((o) => ({ value: `${s.sideIdx}:${o.id}`, name: o.name })) }));
+                  const groups = target === "enemy" ? theirs
+                    : target === "friendly" || target === "selfAndFriendly" ? [mine]
+                    : delta > 0 ? [mine, ...theirs] : [...theirs, mine];
                   return (
                     <div className="apl-target-row">
-                      <span className="apl-target-lbl">{isGrant ? '+1 APL →' : '−1 APL →'}</span>
-                      <select className="apl-target-select" value={abilityGrants[i] || ''}
+                      <span className="apl-target-lbl">{lbl}{target === "selfAndFriendly" ? " (this operative and) →" : " →"}</span>
+                      <select className="apl-target-select" value=""
                         onChange={(e) => {
-                          const newId = e.target.value || null;
-                          const prevId = abilityGrants[i] || null;
-                          if (onAplBonus) onAplBonus(newId, prevId, delta);
-                          setAbilityGrants(prev => ({ ...prev, [i]: newId }));
+                          const v = e.target.value;
+                          if (!v) return;
+                          const cut = v.indexOf(":");
+                          const sIdx = Number(v.slice(0, cut));
+                          if (target === "selfAndFriendly") apply(sideIdx, op.id);
+                          apply(sIdx, v.slice(cut + 1));
                         }}>
                         <option value="">— select target —</option>
-                        {targets.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                        {groups.map((g, gi) => ({ ...g, gi })).filter((g) => g.options.length > 0).map((g) => (
+                          <optgroup key={g.gi} label={g.label}>
+                            {g.options.map((o) => <option key={o.value} value={o.value}>{o.name}</option>)}
+                          </optgroup>
+                        ))}
                       </select>
                     </div>
                   );
@@ -4144,6 +4378,19 @@ select.inp{appearance:none}
 .op-stats span{display:flex;align-items:flex-end;gap:4px}
 .apl-adj-btn{background:none;border:1px solid var(--line2);border-radius:2px;color:var(--muted2);cursor:pointer;padding:1px 3px;display:flex;align-items:center;line-height:1}
 .apl-adj-btn:hover{border-color:var(--amber);color:var(--amber)}
+.apl-adj-btn:disabled{opacity:.35;cursor:default;border-color:var(--line2);color:var(--muted2)}
+.apl-effects{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}
+.apl-effect-chip{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:12px;font-weight:700;padding:2px 4px 2px 7px;border-radius:2px;border:1px solid var(--line2);background:var(--panel2)}
+.apl-effect-chip.up{color:var(--green);border-color:rgba(95,174,110,.5)}
+.apl-effect-chip.down{color:var(--red);border-color:rgba(214,69,63,.5)}
+.apl-effect-x{background:none;border:none;color:inherit;cursor:pointer;padding:0 2px;display:flex;align-items:center;opacity:.8}
+.apl-effect-x:hover{opacity:1}
+.apl-effect-add{display:inline-flex;align-items:center;gap:3px;background:none;border:1px dashed var(--line2);color:var(--muted);font-family:var(--mono);font-size:12px;padding:2px 7px;border-radius:2px;cursor:pointer}
+.apl-effect-add:hover,.apl-effect-add.on{border-color:var(--amber);color:var(--amber)}
+.apl-effect-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 6px}
+.apl-effect-form .seg{margin:0;flex:0 0 auto}
+.apl-effect-form .seg-btn{padding:4px 10px;flex:0 0 auto}
+.apl-effect-go{padding:4px 12px;font-size:13px}
 .vantage-group{display:flex;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap}
 .vantage-btns{display:flex;flex-direction:column;gap:3px}
 .vantage-btn{display:flex;align-items:center;gap:5px;background:none;border:1px solid var(--line2);border-radius:2px;padding:3px 8px;font-size:12px;color:var(--muted);cursor:pointer;font-family:var(--mono);letter-spacing:.5px;text-transform:uppercase;line-height:1.3;transition:background .12s,border-color .12s,color .12s}
@@ -4353,7 +4600,7 @@ select.inp{appearance:none}
 
 /* apl target selector */
 .apl-target-row{display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(212,184,74,.05);border-top:1px solid var(--line)}
-.apl-target-lbl{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--gold);white-space:nowrap;flex-shrink:0}
+.apl-target-lbl{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--gold);flex-shrink:1;min-width:0}
 .apl-target-select{flex:1;background:var(--panel2);border:1px solid var(--line2);color:var(--text);font-family:var(--body);font-size:13px;padding:4px 6px;border-radius:2px;cursor:pointer}
 
 /* action buttons on operative cards */
