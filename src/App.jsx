@@ -6,7 +6,7 @@ import {
   Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download, Upload, Share2, Undo2,
 } from "lucide-react";
 import { get as idbGet, set as idbSet } from "idb-keyval";
-import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize } from "./firebase.js";
+import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, describeOnlineError, withTimeout, isOnlineError } from "./firebase.js";
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
 import tacopsData from "./data/tacops.json";
@@ -2219,6 +2219,7 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
   const mySideIdx = game.sides.findIndex((s) => s.ownerId === playerId);
   const mySide = mySideIdx >= 0 ? game.sides[mySideIdx] : null;
   const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
 
   const patchMySide = (fn) => {
     if (mySideIdx < 0) return;
@@ -2229,10 +2230,17 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
   const startBattle = async () => {
     if (starting) return;
     setStarting(true);
-    await fbUpdate(fbRef(db, `games/${gameId}`), { status: "active" });
-    await fbPush(fbRef(db, `games/${gameId}/log`), {
-      id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now(),
-    });
+    setStartError("");
+    try {
+      await withTimeout(fbUpdate(fbRef(db, `games/${gameId}`), { status: "active" }));
+      await withTimeout(fbPush(fbRef(db, `games/${gameId}/log`), {
+        id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now(),
+      }));
+    } catch (e) {
+      console.error(e);
+      setStartError(describeOnlineError(e));
+      setStarting(false);
+    }
   };
 
   const removeSide = async (idx) => {
@@ -2300,6 +2308,7 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
         {isHost ? (
           <div className="lobby-start">
             {!allJoined && <p className="lobby-wait-note">Waiting for all players to join…</p>}
+            {startError && <div className="join-error">{startError}</div>}
             <button className="btn btn-amber big" onClick={startBattle} disabled={starting}>
               <Play size={18} /> {starting ? "Starting…" : "Start Battle"}
             </button>
@@ -2326,6 +2335,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
   const [joinError, setJoinError] = useState("");
   const [joining, setJoining] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
 
   const update = (id, patch) => setPlayers((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const addPlayer = () =>
@@ -2361,6 +2371,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
   const createOnlineGame = async () => {
     if (!canStart || creating) return;
     setCreating(true);
+    setCreateError("");
     try {
       const code = generateGameCode();
       const sides = players.map((p, i) => {
@@ -2368,20 +2379,21 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
         if (!side) return null;
         return { ...side, ownerId: i === 0 ? playerId : null };
       }).filter(Boolean);
-      await fbSet(fbRef(db, `games/${code}`), {
+      await withTimeout(fbSet(fbRef(db, `games/${code}`), {
         tp: 1, phase: "initiative",
         hostId: playerId,
         status: "lobby",
         sides: sides.reduce((acc, s, i) => ({ ...acc, [i]: s }), {}),
         log: {},
-      });
-      await fbPush(fbRef(db, `games/${code}/log`), {
+      }));
+      await withTimeout(fbPush(fbRef(db, `games/${code}/log`), {
         id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now(),
-      });
+      }));
       setGame(null);
       setGameId(code);
     } catch (e) {
       console.error(e);
+      setCreateError(describeOnlineError(e));
       setCreating(false);
     }
   };
@@ -2392,11 +2404,12 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
     setJoining(true);
     setJoinError("");
     try {
-      const snapshot = await fbGet(fbRef(db, `games/${code}`));
+      const snapshot = await withTimeout(fbGet(fbRef(db, `games/${code}`)));
       if (!snapshot.exists()) { setJoinError("Game not found — check the code."); setJoining(false); return; }
       setGameId(code);
-    } catch {
-      setJoinError("Connection error. Try again.");
+    } catch (e) {
+      console.error(e);
+      setJoinError(describeOnlineError(e));
     }
     setJoining(false);
   };
@@ -2517,6 +2530,9 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
           <button className="btn btn-amber big" onClick={createOnlineGame} disabled={!canStart || creating}>
             <Play size={18} /> {creating ? "Creating…" : "Create Online Game"}
           </button>
+        )}
+        {mode === "online" && createError && (
+          <div className="join-error">{createError}</div>
         )}
       </div>
     </div>
@@ -3845,6 +3861,14 @@ export default function App() {
     return params.get("game") || localStorage.getItem("kt:gameId") || null;
   });
   const playerId = useRef(getPlayerId()).current;
+  // Online saves are fire-and-forget all over the game screen; if the
+  // database refuses one, say so instead of failing silently.
+  const [onlineError, setOnlineError] = useState("");
+  useEffect(() => {
+    const onRejection = (ev) => { if (isOnlineError(ev.reason)) setOnlineError(describeOnlineError(ev.reason)); };
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => window.removeEventListener("unhandledrejection", onRejection);
+  }, []);
   const [storagePersisted, setStoragePersisted] = useState(null);
   searchQ = searchQuery;
   _setRuleTooltip = setRuleTooltip;
@@ -3944,13 +3968,18 @@ export default function App() {
       if (window.location.search) window.history.replaceState({}, "", window.location.pathname);
       return;
     }
+    setOnlineError("");
     localStorage.setItem("kt:gameId", gameId);
     window.history.replaceState({}, "", `?game=${gameId}`);
     const unsub = fbOnValue(fbRef(db, `games/${gameId}`), (snapshot) => {
       if (!snapshot.exists()) { setGameId(null); setGame(null); return; }
       const raw = snapshot.val();
       if (raw.ended) { setGameId(null); setGame(null); return; }
+      setOnlineError("");
       setGame(normalizeGame(raw));
+    }, (err) => {
+      console.error(err);
+      setOnlineError(describeOnlineError(err));
     });
     return () => unsub();
   }, [gameId]);
@@ -3988,6 +4017,12 @@ export default function App() {
         </div>
       </header>
       <div className="app-scroll">
+        {onlineError && (
+          <div className="online-error-banner" role="alert">
+            <span>⚠ {onlineError}</span>
+            <button className="icon-btn" onClick={() => setOnlineError("")} aria-label="dismiss"><X size={15} /></button>
+          </div>
+        )}
         {view === "teams" && <TeamsView key={view} teams={teams} setTeams={setTeams} storagePersisted={storagePersisted} />}
         {view === "play" && <PlayView teams={teams} game={game} setGame={setGame} gameId={gameId} setGameId={setGameId} playerId={playerId} />}
       </div>
@@ -4888,6 +4923,7 @@ select.inp{appearance:none}
 .lobby-tacops-head{display:flex;align-items:center;gap:7px;font-family:var(--display);font-weight:700;font-size:18px;letter-spacing:.5px;color:var(--amber);margin-bottom:6px}
 .lobby-tacops-note{font-size:15px;color:var(--muted);margin-bottom:10px}
 .lobby-start{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.online-error-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:10px 12px 0;padding:9px 12px;background:rgba(214,69,63,.12);border:1px solid var(--red);border-left:3px solid var(--red);border-radius:2px;color:var(--text);font-size:14px;line-height:1.4}
 .lobby-wait-note{font-size:15px;color:var(--muted);text-align:center}
 .lobby-guest-wait{display:flex;align-items:center;gap:10px;justify-content:center;padding:16px;color:var(--muted);font-size:16px}
 .lobby-wait-spinner{width:16px;height:16px;border:2px solid var(--line2);border-top-color:var(--amber);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
