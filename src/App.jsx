@@ -2678,6 +2678,10 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
     }
   }, [game, teams, gameId]);
 
+  // The operative each side has pinned (this device only).
+  const [pinned, setPinned] = useState({});
+  const pinOp = (sideIdx, opId) => setPinned((p) => ({ ...p, [sideIdx]: opId }));
+
   // Change one operative's APL effects. It may be on any side (abilities can
   // target enemies), so it's addressed by side index + operative id — two
   // players running the same saved team share operative ids.
@@ -2700,7 +2704,9 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
   const addAplEffect = (sideIdx, opId, delta, until, source) => {
     const target = game.sides[sideIdx]?.ops.find((o) => o.id === opId);
     if (!target) return;
-    updateAplEffects(sideIdx, opId, (effects) => [...effects, makeAplEffect(target, delta, until, source)]);
+    // Added part-way through the pinned operative's activation?
+    const midActivation = pinned[sideIdx] === opId && opHasActed(target);
+    updateAplEffects(sideIdx, opId, (effects) => [...effects, makeAplEffect(target, delta, until, source, midActivation)]);
     log(`${delta > 0 ? "+1" : "−1"} APL on ${game.sides[sideIdx].name} · ${target.name} (${APL_UNTIL_LABEL[until]})${source ? ` — ${source}` : ""}`);
   };
   const removeAplEffect = (sideIdx, opId, effectId) =>
@@ -2840,6 +2846,8 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
       <div className="side-switch">
         {game.sides.map((s, i) => {
           const totalVp = s.vp + (s.normalKills || 0) + Math.floor((s.smallKills || 0) / 2);
+          const living = s.ops.filter((o) => !opIsDown(o));
+          const readyCount = living.filter((o) => opStatus(o) === "ready").length;
           return (
             <button key={i} className={"side-tab" + (!showRules && active === i ? " on" : "")} onClick={() => { setShowRules(false); setActive(i); }}
               style={{
@@ -2851,6 +2859,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
                 {s.name}
               </span>
               <span className="side-tab-stats"><Zap size={12} />{s.cp} · <Flag size={12} />{totalVp}</span>
+              <span className="side-tab-ready">Ready {readyCount}/{living.length}</span>
             </button>
           );
         })}
@@ -2888,6 +2897,8 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         otherSides={game.sides.map((s, i) => ({ sideIdx: i, name: s.name, ops: s.ops })).filter((x) => x.sideIdx !== active)}
         onAddAplEffect={addAplEffect}
         onRemoveAplEffect={removeAplEffect}
+        pinnedOpId={pinned[active] || null}
+        onPin={(opId) => pinOp(active, opId)}
         onBackToMine={gameId && myPlayerIndex >= 0 && myPlayerIndex !== active ? () => { setShowRules(false); setActive(myPlayerIndex); } : null}
         tp={game.tp}
         phase={game.phase}
@@ -2994,10 +3005,9 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp, pickOnly = 
   );
 }
 
-function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, onBackToMine, readOnly = false, ownsSide = true }) {
+function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, pinnedOpId, onPin, onBackToMine, readOnly = false, ownsSide = true }) {
   const [sideNotesOpen, setSideNotesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
-  const [pinnedOpId, setPinnedOpId] = useState(null);
   const [stratOpen, setStratOpen] = useState(false);
   const [ffOpen, setFfOpen] = useState(false);
   const diceOpen = diceState.open;
@@ -3247,8 +3257,7 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
         <div className="side-col-ops">
           <div className="op-quicknav">
             {side.ops.map((o) => {
-              const st = o.status || (o.activated ? "activated" : "ready");
-              const dead = o.cur <= 0 || st === "unalived";
+              const dead = opIsDown(o);
               const pinned = pinnedOpId === o.id;
               // Compute short label: last 2 words of base + number if siblings exist
               const numMatch = o.name.match(/^(.*?)\s+(\d+)$/);
@@ -3262,8 +3271,8 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
               return (
                 <button
                   key={o.id}
-                  className={"op-qn-btn" + (dead ? " dead" : st === "activated" ? " activated" : "") + (pinned ? " pinned" : "")}
-                  onClick={() => setPinnedOpId(pinned ? null : o.id)}
+                  className={"op-qn-btn" + (dead ? " dead" : opStatus(o) === "expended" ? " expended" : "") + (pinned ? " pinned" : "")}
+                  onClick={() => onPin(pinned ? null : o.id)}
                 >
                   {label}
                 </button>
@@ -3275,11 +3284,6 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
               ...side.ops.filter(o => o.id === pinnedOpId),
               ...side.ops.filter(o => o.id !== pinnedOpId),
             ].map((o) => {
-              const activatedOp = side.ops.find((x) => {
-                const xStatus = x.status || (x.activated ? "activated" : "ready");
-                const xDown = x.cur <= 0 || xStatus === "unalived";
-                return x.id !== o.id && xStatus === "activated" && !xDown;
-              });
               return (
                 <div key={o.id} style={o.id === pinnedOpId ? { outline: "2px solid var(--amber)", borderRadius: 3 } : {}}>
                   <OperativeCard op={o}
@@ -3290,8 +3294,10 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
                     otherSides={otherSides}
                     onAddAplEffect={onAddAplEffect}
                     onRemoveAplEffect={onRemoveAplEffect}
-                    activatedOpName={activatedOp ? activatedOp.name : null}
-                    onChange={(patch) => onOp(o.id, patch)}
+                    onChange={(patch) => {
+                      onOp(o.id, patch);
+                      if (patch.status === "expended" && o.id === pinnedOpId) onPin(null);
+                    }}
                     onLog={(t) => log(`${side.name} · ${o.name}: ${t}`)} />
                 </div>
               );
@@ -3334,7 +3340,13 @@ const APL_UNTIL_LABEL = {
   battle: "until the battle ends",
 };
 
-const opStatus = (op) => op.status || (op.activated ? "activated" : "ready");
+// "ready" | "expended" | "unalived". Games saved with the old "activated"
+// status count as expended.
+const opStatus = (op) => {
+  const s = op.status || (op.activated ? "activated" : "ready");
+  return s === "activated" ? "expended" : s;
+};
+const wasLegacyActivated = (op) => (op.status || (op.activated ? "activated" : "ready")) === "activated";
 const opIsDown = (op) => op.cur <= 0 || opStatus(op) === "unalived";
 const opBaseApl = (op) => (Number.isFinite(op.baseApl) ? op.baseApl : (op.apl || 0));
 const opApSpent = (op) => (Number.isFinite(op.apSpent) ? Math.max(0, op.apSpent) : 0);
@@ -3348,18 +3360,34 @@ const opAplEffects = (op) => {
 const opAplModifier = (op) => Math.max(-1, Math.min(1, opAplEffects(op).reduce((n, e) => n + (e.delta > 0 ? 1 : e.delta < 0 ? -1 : 0), 0)));
 const opEffectiveApl = (op) => Math.max(0, opBaseApl(op) + opAplModifier(op));
 
-// A new effect on an operative that's mid-activation shouldn't let that
-// activation count as "its next activation".
-const makeAplEffect = (op, delta, until, source) => ({
+// An operative's activation ends when it's marked Expended. An "until its next
+// activation ends" effect gained part-way through the current activation is
+// `pending`, so this activation doesn't use it up.
+const opHasActed = (op) => opStatus(op) === "ready" && (opApSpent(op) > 0 || (op.usedActions || []).length > 0 || (op.usedAbilities || []).length > 0);
+
+const makeAplEffect = (op, delta, until, source, midActivation) => ({
   id: uid(), delta: delta > 0 ? 1 : -1, until, source: source || "",
-  ...(until === "nextActivation" && opStatus(op) === "activated" ? { pending: true } : {}),
+  ...(until === "nextActivation" && midActivation ? { pending: true } : {}),
 });
 
-// Called when an operative's activation ends (it leaves "Activated", or the TP ends).
 const endActivationEffects = (effects) =>
   effects
     .filter((e) => e.until !== "activation" && !(e.until === "nextActivation" && !e.pending))
     .map((e) => (e.pending ? (({ pending, ...rest }) => rest)(e) : e));
+
+// Marking an operative Expended. What it expired is remembered, so tapping
+// Ready again undoes it.
+function expendPatch(op) {
+  const before = opAplEffects(op);
+  const after = endActivationEffects(before);
+  const changed = before.filter((e) => !after.includes(e));
+  return { status: "expended", activated: false, aplEffects: after, expiredEffects: changed.length ? changed : null };
+}
+
+function unexpendEffects(op) {
+  const saved = Object.values(op.expiredEffects || {}).filter(Boolean);
+  return [...opAplEffects(op).filter((e) => !saved.some((s) => s.id === e.id)), ...saved];
+}
 
 // Strategy phase, Ready step: "Each player readies all friendly operatives."
 function readySidesForNewTurningPoint(sides) {
@@ -3368,9 +3396,12 @@ function readySidesForNewTurningPoint(sides) {
     ops: s.ops.map((o) => {
       if (opIsDown(o)) return o;
       let effects = opAplEffects(o);
-      if (opStatus(o) === "activated") effects = endActivationEffects(effects);
-      effects = effects.filter((e) => e.until === "nextActivation" || e.until === "battle");
-      return { ...o, status: "ready", activated: false, usedActions: [], usedAbilities: [], apSpent: 0, aplEffects: effects };
+      // Old games: an "activated" operative never had its activation ended.
+      if (wasLegacyActivated(o)) effects = endActivationEffects(effects);
+      effects = effects
+        .filter((e) => e.until === "nextActivation" || e.until === "battle")
+        .map(({ pending, ...e }) => e);
+      return { ...o, status: "ready", activated: false, usedActions: [], usedAbilities: [], apSpent: 0, aplEffects: effects, expiredEffects: null };
     }),
   }));
 }
@@ -3436,8 +3467,7 @@ function backfillBaseApl(game, teams) {
   return changed ? { ...game, sides } : null;
 }
 
-function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx, friendlyOps, otherSides, onAddAplEffect, onRemoveAplEffect }) {
-  const [activationError, setActivationError] = useState(false);
+function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, otherSides, onAddAplEffect, onRemoveAplEffect }) {
   const [openAbilities, setOpenAbilities] = useState(new Set());
   const [notesOpen, setNotesOpen] = useState(false);
   const [effectFormOpen, setEffectFormOpen] = useState(false);
@@ -3465,11 +3495,13 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx
   const effectiveApl = opEffectiveApl(op);
   const apSpent = opApSpent(op);
   const aplEffects = opAplEffects(op);
-  const displayApl = Math.max(0, effectiveApl - apSpent - usedAbilitiesArr.length - usedActionsArr.length);
+  const status = opStatus(op);
+  const expended = status === "expended";
+  const displayApl = expended ? 0 : Math.max(0, effectiveApl - apSpent - usedAbilitiesArr.length - usedActionsArr.length);
   // −/+ next to APL spend or refund AP for this turning point only; the
   // operative's actual APL stat never changes.
   const spendAp = () => { if (displayApl > 0) onChange({ apSpent: apSpent + 1 }); };
-  const refundAp = () => { if (apSpent > 0) onChange({ apSpent: apSpent - 1 }); };
+  const refundAp = () => { if (!expended && apSpent > 0) onChange({ apSpent: apSpent - 1 }); };
 
   const wounds = op.wounds || 1;
   const half = Math.ceil(wounds / 2);
@@ -3478,7 +3510,6 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx
   const ratio = op.cur / op.wounds;
   const barColor = healthDown ? "var(--down)" : injured ? "var(--red)" : ratio > 0.66 ? "var(--green)" : "var(--amber)";
 
-  const status = op.status || (op.activated ? "activated" : "ready");
   const down = healthDown || status === "unalived";
 
   const setCur = (n) => {
@@ -3492,23 +3523,17 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx
   };
 
   const setStatus = (s) => {
-    if (s === "activated" && activatedOpName) {
-      setActivationError(true);
-      setTimeout(() => setActivationError(false), 3500);
-      return;
-    }
-    setActivationError(false);
-    const patch = { status: s, activated: s === "activated" };
-    if ((s === "ready" || s === "activated") && healthDown) patch.cur = 1;
-    // Leaving "Activated" ends its activation: expire activation-length APL effects.
-    if (status === "activated" && s !== "activated") patch.aplEffects = endActivationEffects(aplEffects);
+    if (s === status && !(s === "ready" && healthDown)) return;
+    const patch = s === "expended" ? expendPatch(op) : { status: s, activated: false, expiredEffects: null };
+    if (s === "ready" && expended && op.expiredEffects) patch.aplEffects = unexpendEffects(op);
+    if (s !== "unalived" && healthDown) patch.cur = 1;
     onChange(patch);
     onLog(s);
   };
 
   const cardClass = "op-card" +
     (down ? " down" : injured ? " injured" : "") +
-    (status === "activated" && !down ? " activated" : "") +
+    (expended && !down ? " expended" : "") +
     (status === "unalived" ? " unalived" : "");
 
   const abilities = (op.abilities && op.abilities.length > 0)
@@ -3535,26 +3560,24 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx
   return (
     <div className={cardClass}>
       <div className="op-id">
-        <div className="op-name">{shl(op.name)}</div>
+        <div className="op-name">{shl(op.name)}{expended && !down && <span className="expended-badge">Expended</span>}</div>
         <div className="op-role">{op.role}</div>
         <div className="status-btns">
           <button className={"status-btn ready" + (status === "ready" && !down ? " on" : "")} onClick={() => setStatus("ready")}>Ready</button>
-          <button className={"status-btn activated" + (status === "activated" && !down ? " on" : "")} onClick={() => setStatus("activated")}>Activated</button>
+          <button className={"status-btn expended" + (expended && !down ? " on" : "")} onClick={() => setStatus("expended")}>Expended</button>
           <button className={"status-btn unalived" + (status === "unalived" || healthDown ? " on" : "")} onClick={() => setStatus("unalived")}>Un-alived</button>
           <span className="order-sep" />
           <button className={"status-btn order-conceal" + (op.order === "conceal" ? " on" : "")} onClick={() => onChange({ order: op.order === "conceal" ? null : "conceal" })}><Eye size={12} /> Conceal</button>
           <button className={"status-btn order-engage" + (op.order === "engage" ? " on" : "")} onClick={() => onChange({ order: op.order === "engage" ? null : "engage" })}><Crosshair size={12} /> Engage</button>
         </div>
-        {activationError && (
-          <div className="activation-error">{activatedOpName} is already activated — deselect them first.</div>
-        )}
         <div className="op-stats">
           <span style={{display:"flex",alignItems:"center",gap:2}}>
             <Zap size={24} className="stat-icon" />
             <button className="apl-adj-btn" onClick={spendAp} disabled={displayApl <= 0} aria-label="spend 1 AP" title="Spend 1 AP (this turning point)"><Minus size={11} /></button>
             <span className={"stat-val" + (displayApl < effectiveApl ? " stat-depleted" : "")} title={`APL stat ${effectiveApl} (normal ${opBaseApl(op)}) · ${displayApl} AP left this turning point`}>{displayApl}</span>
-            <button className="apl-adj-btn" onClick={refundAp} disabled={apSpent <= 0} aria-label="refund 1 AP" title="Give back 1 AP spent with −"><Plus size={11} /></button>
+            <button className="apl-adj-btn" onClick={refundAp} disabled={expended || apSpent <= 0} aria-label="refund 1 AP" title="Give back 1 AP spent with −"><Plus size={11} /></button>
             <span className="stat-lbl">APL</span>
+            {expended && <span className="ap-lost">unused AP lost</span>}
           </span>
           <span><Footprints size={24} className="stat-icon" /><span className="stat-val">{op.move}"{injured ? <em className="pen">−2</em> : ""}</span><span className="stat-lbl">Move</span></span>
           <span><Shield size={24} className="stat-icon" /><span className="stat-val">{op.save}+</span><span className="stat-lbl">Save</span></span>
@@ -3622,7 +3645,7 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx
       <div className="op-content">
         <div className="action-btns">
           {["Move", "Dash", "Reposition", "Shoot", "Fight"].map(a => (
-            <button key={a} className={"action-btn" + (usedActionsArr.includes(a) ? " used" : "")} onClick={() => toggleAction(a)} disabled={displayApl === 0 && !usedActionsArr.includes(a)}>{a}</button>
+            <button key={a} className={"action-btn" + (usedActionsArr.includes(a) ? " used" : "")} onClick={() => toggleAction(a)} disabled={expended || (displayApl === 0 && !usedActionsArr.includes(a))}>{a}</button>
           ))}
         </div>
         <div className="wound-row">
@@ -3706,7 +3729,7 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx
                     <button
                       className={"ability-use-btn" + (usedAbilitiesArr.includes(i) ? " used" : "")}
                       onClick={(e) => toggleAbilityUse(e, i)}
-                      disabled={displayApl === 0 && !usedAbilitiesArr.includes(i)}
+                      disabled={expended || (displayApl === 0 && !usedAbilitiesArr.includes(i))}
                       title={usedAbilitiesArr.includes(i) ? "Restore 1 CP" : "Spend 1 CP"}
                     >
                       {usedAbilitiesArr.includes(i) ? <X size={13} /> : null}
@@ -4478,7 +4501,7 @@ select.inp{appearance:none}
 .op-quicknav{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;position:sticky;top:0;z-index:10;background:var(--bg);padding:6px 0 8px}
 .op-qn-btn{background:var(--panel);border:1px solid var(--line2);color:var(--muted);font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.5px;text-transform:uppercase;padding:7px 12px;border-radius:2px;cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
 .op-qn-btn:hover{background:var(--panel2);color:var(--amber)}
-.op-qn-btn.activated{border-color:var(--amber-dim);color:var(--amber);background:rgba(233,162,59,.1)}
+.op-qn-btn.expended{opacity:.45;color:var(--muted2);background:var(--bg)}
 .op-qn-btn.dead{opacity:.35;text-decoration:line-through}
 .op-qn-btn.pinned{background:var(--amber);border-color:var(--amber);color:#111}
 
@@ -4497,7 +4520,7 @@ select.inp{appearance:none}
 .status-btns{display:flex;flex-direction:row;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
 .status-btn{border:1px solid var(--line2);background:var(--bg);color:var(--muted);font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:1px;text-transform:uppercase;padding:4px 8px;border-radius:2px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
 .status-btn.ready.on{background:var(--green);border-color:var(--green);color:#fff}
-.status-btn.activated.on{background:var(--amber);border-color:var(--amber);color:#fff}
+.status-btn.expended.on{background:var(--amber-dim);border-color:var(--amber);color:#fff}
 .status-btn.unalived.on{background:var(--down);border-color:var(--down);color:#fff}
 .order-sep{width:1px;height:22px;background:var(--line2);flex-shrink:0;margin:0 2px}
 .status-btn.order-conceal.on{background:rgba(86,180,211,.25);border-color:var(--teal);color:var(--teal)}
@@ -4535,7 +4558,33 @@ select.inp{appearance:none}
 .op-note-para{font-size:14px;color:#b0b8c4;line-height:1.5;font-style:italic;margin-bottom:8px}
 .op-note-para:last-child{margin-bottom:0}
 .pen{font-style:normal;color:var(--red);font-size:14px;margin-left:1px}
-.activation-error{color:var(--red);font-size:15px;font-weight:600;margin-top:5px;line-height:1.3}
+.op-card.expended{background:var(--bg2);border-style:dashed}
+.op-card.expended .op-name,.op-card.expended .op-role,.op-card.expended .action-btns,.op-card.expended .op-weapons,.op-card.expended .op-abilities{opacity:.45}
+.expended-badge{display:inline-block;margin-left:8px;font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--amber);border:1px solid var(--amber);border-radius:2px;padding:2px 6px;vertical-align:middle}
+.ap-lost{margin-left:6px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.action-btn:disabled,.apl-adj-btn:disabled{cursor:default}
+.side-tab-ready{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.side-tab.has-turn{box-shadow:inset 0 3px 0 var(--team)}
+.side-tab-turn{display:inline-flex;align-items:center;gap:3px;font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#fff;background:var(--team);border-radius:2px;padding:1px 6px}
+.turn-bar{display:flex;align-items:stretch;gap:6px;padding:6px 8px;background:var(--bg2);border-top:2px solid var(--team)}
+.turn-btn{display:flex;align-items:center;justify-content:center;gap:2px;background:var(--panel2);border:1px solid var(--line2);border-radius:2px;color:var(--text);font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:1px;text-transform:uppercase;padding:9px 10px;cursor:pointer;white-space:nowrap}
+.turn-btn.end{background:var(--amber);border-color:var(--amber);color:#111}
+.turn-btn:disabled{opacity:.3;cursor:default}
+.turn-mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:none;border:1px solid transparent;border-radius:2px;cursor:pointer;color:var(--team)}
+.turn-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.5px}
+.turn-sub{font-size:11px;color:var(--muted)}
+.turn-bar.mine .turn-mid{background:var(--team);color:#fff;box-shadow:0 0 12px var(--team)}
+.turn-bar.mine .turn-sub{color:#fff}
+.turn-order-btn{background:none;border:1px solid var(--line2);border-radius:2px;color:var(--muted);padding:0 8px;cursor:pointer;display:flex;align-items:center}
+.turn-order-section{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:10px 12px}
+.turn-order-head{display:flex;align-items:center;gap:6px;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;color:var(--amber);margin-bottom:6px}
+.turn-order{display:flex;flex-direction:column;gap:6px;margin-bottom:4px}
+.turn-order-row{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line2);border-left:4px solid;border-radius:2px;padding:6px 8px}
+.turn-order-row.sitting{opacity:.55}
+.turn-order-row .icon-btn:disabled{opacity:.25;cursor:default}
+.turn-order-num{font-family:var(--mono);font-size:14px;color:var(--muted);width:32px}
+.turn-order-name{flex:1;min-width:0;font-family:var(--display);font-weight:600;font-size:19px}
+.turn-order-sit{background:none;border:1px solid var(--line2);border-radius:2px;color:var(--muted);font-size:12px;padding:5px 8px;cursor:pointer}
 
 .wound-row{display:flex;align-items:center;gap:7px}
 .w-btn{width:30px;height:30px;background:var(--panel2);border:1px solid var(--line2);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:2px;flex-shrink:0}
