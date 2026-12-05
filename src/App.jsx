@@ -12,6 +12,7 @@ import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, descri
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
 import tacopsData from "./data/tacops.json";
+import critOpsData from "./data/critops.json";
 import archetypesMap from "./data/kt24_archetypes.json";
 import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
@@ -25,6 +26,9 @@ import {
 import {
   getTurnOrder, getTurnPos, currentSideIdx, previousSideIdx, moveItem, turnPosAfterReorder, turnOrderWithout,
 } from "./lib/turns.js";
+import {
+  OP_CAP, OP_KEYS, OP_LABEL, killThresholds, sideKills, enemyStartCount, killGrade, scoreFor, tacRevealed,
+} from "./lib/ops.js";
 
 /* ------------------------------------------------------------------ */
 /* storage                                                            */
@@ -2310,9 +2314,10 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
     setStarting(true);
     setStartError("");
     try {
-      await withTimeout(fbUpdate(fbRef(db, `games/${gameId}`), { status: "active" }));
+      const critOp = resolveCritOp(game.critOp || "random");
+      await withTimeout(fbUpdate(fbRef(db, `games/${gameId}`), { status: "active", critOp }));
       await withTimeout(fbPush(fbRef(db, `games/${gameId}/log`), {
-        id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now(),
+        id: uid(), tp: 1, phase: "initiative", text: `Battle begins — Initiative Phase. Crit Op: ${critOpById(critOp)?.name}.`, ts: Date.now(),
       }));
     } catch (e) {
       console.error(e);
@@ -2375,6 +2380,13 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
           <TurnOrderEditor sides={game.sides} order={getTurnOrder(game)} onChange={setOrder} readOnly={!isHost} />
         </div>
 
+        <div className="turn-order-section">
+          <div className="turn-order-head"><Target size={13} /> Crit Op</div>
+          {isHost
+            ? <CritOpSelect value={game.critOp || "random"} onChange={(v) => fbUpdate(fbRef(db, `games/${gameId}`), { critOp: v })} />
+            : <p className="lobby-tacops-note">{game.critOp && game.critOp !== "random" ? critOpById(game.critOp)?.name : "Random: picked when the battle starts."}</p>}
+        </div>
+
         {mySide && (
           <div className="lobby-tacops-section">
             <div className="lobby-tacops-head">
@@ -2382,11 +2394,9 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
             </div>
             <p className="lobby-tacops-note">Only visible to you — pick 1 tac op before the battle starts.</p>
             <GameTacOps
-              pickOnly
               side={mySide}
               onAddTacOp={(op) => patchMySide((s) => ({ ...s, tacOps: [...(s.tacOps || []), op] }))}
               onRemoveTacOp={(id) => patchMySide((s) => ({ ...s, tacOps: (s.tacOps || []).filter((o) => o.id !== id), scoredTacOps: (s.scoredTacOps || []).filter((x) => x !== id) }))}
-              onScoreTacOp={() => {}}
             />
           </div>
         )}
@@ -2436,7 +2446,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
     return {
       id: p.id, name: p.name, group: p.group,
       teamId: t.id, teamName: t.name, faction: t.faction, killteamId: KT_ID_MAP[t.name] || t.killteamId || null,
-      cp: t.cpStart, vp: 0, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
+      cp: t.cpStart, vp: 0, critVp: 0, tacVp: 0, startOps: t.operatives.length, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
       tacOps: [], scoredTacOps: [],
       ploys: t.ploys, equipment: t.equipment.filter((e) => e.selected),
       ops: t.operatives.map((o) => ({ ...o, weapons: carriedWeapons(o.weapons), cur: o.wounds, activated: false, baseApl: o.apl || 0, apSpent: 0, aplEffects: [] })),
@@ -2447,17 +2457,19 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
 
   // Turn order is kept as player ids so it survives adding and removing players.
   const [orderIds, setOrderIds] = useState([]);
+  const [critChoice, setCritChoice] = useState("random");
   const kept = orderIds.filter((id) => players.some((p) => p.id === id));
   const orderedIds = [...kept, ...players.map((p) => p.id).filter((id) => !kept.includes(id))];
   const turnOrder = orderedIds.map((id) => players.findIndex((p) => p.id === id));
 
   const start = () => {
     if (!canStart) return;
+    const critOp = resolveCritOp(critChoice);
     setGame({
-      tp: 1, phase: "initiative",
+      tp: 1, phase: "initiative", critOp,
       sides: players.map(buildSide).filter(Boolean),
       turnOrder, turnPos: 0,
-      log: [{ id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now() }],
+      log: [{ id: uid(), tp: 1, phase: "initiative", text: `Battle begins — Initiative Phase. Crit Op: ${critOpById(critOp)?.name}.`, ts: Date.now() }],
     });
   };
 
@@ -2478,6 +2490,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
         status: "lobby",
         sides: sides.reduce((acc, s, i) => ({ ...acc, [i]: s }), {}),
         turnOrder: sides.map((_, i) => i), turnPos: 0,
+        critOp: critChoice,
         log: {},
       }));
       await withTimeout(fbPush(fbRef(db, `games/${code}/log`), {
@@ -2616,6 +2629,12 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
             <TurnOrderEditor sides={players} order={turnOrder} onChange={(next) => setOrderIds(next.map((i) => players[i].id))} />
           </div>
         )}
+
+        <div className="turn-order-section">
+          <div className="turn-order-head"><Target size={13} /> Crit Op</div>
+          <CritOpSelect value={critChoice} onChange={setCritChoice} />
+          {mode === "online" && <p className="lobby-tacops-note">You can still change it in the lobby.</p>}
+        </div>
 
         <div className="setup-hint">
           {mode === "online"
@@ -3013,7 +3032,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
 
       <div className="side-switch">
         {game.sides.map((s, i) => {
-          const totalVp = s.vp + (s.normalKills || 0) + Math.floor((s.smallKills || 0) / 2);
+          const score = scoreFor(game.sides, i, gameOver);
           const living = s.ops.filter((o) => !opIsDown(o));
           const readyCount = living.filter((o) => opStatus(o) === "ready").length;
           const hasTurn = showTurns && turnIdx === i;
@@ -3029,12 +3048,15 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
                 <span className="ally-dot" style={{ background: groupColor(s) }} />
                 {s.name}
               </span>
-              <span className="side-tab-stats"><Zap size={12} />{s.cp} · <Flag size={12} />{totalVp}</span>
+              <span className="side-tab-stats"><Zap size={12} />{s.cp} · <Flag size={12} />{score.total}</span>
+              <span className="side-tab-ops">C{score.crit} · T{score.tac} · K{score.kill}</span>
               <span className="side-tab-ready">Ready {readyCount}/{living.length}</span>
             </button>
           );
         })}
       </div>
+
+      {gameOver && <FinalScores sides={game.sides} />}
 
       {showRules && <RulesView />}
       {!showRules && <SidePanel
@@ -3044,8 +3066,8 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         side={game.sides[active]}
         onCp={(v) => patchSide(active, (s) => ({ ...s, cp: Math.max(0, v) }))}
         onVp={(v) => patchSide(active, (s) => ({ ...s, vp: Math.max(0, v) }))}
-        onNormalKills={(v) => patchSide(active, (s) => ({ ...s, normalKills: Math.max(0, Math.min(8, v)) }))}
-        onSmallKills={(v) => patchSide(active, (s) => ({ ...s, smallKills: Math.max(0, Math.min(8, v)) }))}
+        onNormalKills={(v) => patchSide(active, (s) => ({ ...s, normalKills: Math.max(0, Math.min(MAX_KILL_PIPS, v)) }))}
+        onSmallKills={(v) => patchSide(active, (s) => ({ ...s, smallKills: Math.max(0, Math.min(MAX_KILL_PIPS, v)) }))}
         onCapturePoints={(v) => patchSide(active, (s) => ({ ...s, capturePoints: v }))}
         onOp={(opId, patch) => patchSide(active, (s) => ({ ...s, ops: s.ops.map((o) => (o.id === opId ? { ...o, ...patch } : o)) }))}
         onTogglePloy={(p) => {
@@ -3063,7 +3085,12 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         }}
         onAddTacOp={(op) => patchSide(active, (s) => ({ ...s, tacOps: [...(s.tacOps || []), op] }))}
         onRemoveTacOp={(id) => patchSide(active, (s) => ({ ...s, tacOps: (s.tacOps || []).filter(o => o.id !== id), scoredTacOps: (s.scoredTacOps || []).filter(x => x !== id) }))}
-        onScoreTacOp={(id) => patchSide(active, (s) => { const sc = s.scoredTacOps || []; return { ...s, scoredTacOps: sc.includes(id) ? sc.filter(x => x !== id) : [...sc, id] }; })}
+        sides={game.sides}
+        ops={{
+          critOp: game.critOp, ended: gameOver, local: !gameId, canPickCrit: isHost,
+          onCritOp: (critOp) => { patchGame({ critOp }); log(`Crit Op: ${critOpById(critOp)?.name}`); },
+          onPatch: (fields) => patchSide(active, (s) => ({ ...s, ...fields })),
+        }}
         sideIdx={active}
         otherSides={game.sides.map((s, i) => ({ sideIdx: i, name: s.name, ops: s.ops })).filter((x) => x.sideIdx !== active)}
         onAddAplEffect={addAplEffect}
@@ -3125,12 +3152,176 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
   );
 }
 
-function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp, pickOnly = false }) {
+const critOpById = (id) => critOpsData.ops.find((o) => o.id === id) || null;
+// "random" is turned into a real crit op when the battle starts.
+const resolveCritOp = (id) => (id === "random" ? critOpsData.ops[Math.floor(Math.random() * critOpsData.ops.length)].id : id || null);
+
+function CritOpSelect({ value, onChange }) {
+  return (
+    <select className="crit-select" value={value || ""} onChange={(e) => onChange(e.target.value)} aria-label="Crit Op">
+      {!value && <option value="">— pick the Crit Op —</option>}
+      <option value="random">Random</option>
+      {critOpsData.ops.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+    </select>
+  );
+}
+
+const scoreSplit = (s) => `Crit ${s.crit} · Tac ${s.tac} · Kill ${s.kill}`;
+
+function VpRow({ label, value, onChange, max = OP_CAP }) {
+  return (
+    <div className="op-vp-row">
+      <span className="op-vp-lbl">{label}</span>
+      <button className="vp-adj-btn" onClick={() => onChange(Math.max(0, value - 1))} disabled={value <= 0} aria-label={`decrease ${label}`}><Minus size={14} /></button>
+      <span className="op-vp-val">{value}<small>/{max}</small></span>
+      <button className="vp-adj-btn" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`increase ${label}`}><Plus size={14} /></button>
+    </div>
+  );
+}
+
+// Crit, Tac, Kill and primary op for one side. `owner` is false when this
+// screen belongs to somebody else, which hides that side's secrets.
+function OpsPanel({ side, sideIdx, sides, critOp, tp, ended, local, owner, canPickCrit, onCritOp, onPatch, onLog, onAddTacOp, onRemoveTacOp }) {
+  // One shared device: keep secrets covered until asked for.
+  const [peek, setPeek] = useState(false);
+  const [changingCrit, setChangingCrit] = useState(false);
+  const secrets = owner && (!local || peek);
+  const crit = critOpById(critOp);
+  const score = scoreFor(sides, sideIdx, ended);
+  const revealed = tacRevealed(side);
+  const tacOps = side.tacOps || [];
+  const enemies = enemyStartCount(sides, sideIdx);
+  const thresholds = killThresholds(enemies) || [];
+  const grade = killGrade(sides, sideIdx);
+  const primary = side.primaryOp || null;
+  const canChoose = owner && !ended && (tp <= 1 || !primary);
+
+  const setCrit = (v) => {
+    const critVp = Math.max(0, Math.min(OP_CAP, v));
+    onPatch({ critVp });
+    onLog(`${side.name} · Crit Op VP ${critVp}`);
+  };
+  const setTac = (v) => {
+    const tacVp = Math.max(0, Math.min(OP_CAP, v));
+    onPatch(tacVp > 0 ? { tacVp, tacRevealed: true } : { tacVp });
+    if (!revealed && tacVp > 0) onLog(`${side.name} revealed their Tac Op: ${tacOps.map((o) => o.name).join(", ") || "not picked"}`);
+    onLog(`${side.name} · Tac Op VP ${tacVp}`);
+  };
+  const reveal = () => {
+    onPatch({ tacRevealed: true });
+    onLog(`${side.name} revealed their Tac Op: ${tacOps.map((o) => o.name).join(", ")}`);
+  };
+  const choosePrimary = (key) => {
+    onPatch({ primaryOp: key });
+    onLog(`${side.name} chose a primary op`);
+  };
+
+  const peekButton = local && owner && (
+    <button className="peek-btn" onClick={() => setPeek((v) => !v)}>
+      {peek ? <><EyeOff size={14} /> Hide secrets</> : <><Eye size={14} /> Show {side.name}'s secrets</>}
+    </button>
+  );
+
+  return (
+    <div className="ops-panel">
+      <section className="ops-section">
+        <div className="ops-title">Crit Op{crit ? `: ${crit.name}` : ""}</div>
+        {crit ? (
+          <>
+            <div className="crit-text">{renderTacOpDesc(crit.summary)}</div>
+            <p className="ops-credit">{critOpsData.credit} <a href={critOpsData.url} target="_blank" rel="noreferrer">Full wording on Wahapedia</a></p>
+          </>
+        ) : (
+          <p className="ops-note">{canPickCrit ? "No Crit Op chosen yet." : "Waiting for the host to choose the Crit Op."}</p>
+        )}
+        {canPickCrit && (!crit || changingCrit
+          ? <CritOpSelect value="" onChange={(v) => { onCritOp(resolveCritOp(v)); setChangingCrit(false); }} />
+          : <button className="link-btn" onClick={() => setChangingCrit(true)}>Change Crit Op</button>)}
+        <VpRow label="Crit Op VP" value={score.crit} onChange={setCrit} />
+      </section>
+
+      <section className="ops-section">
+        <div className="ops-title">Tac Op</div>
+        {secrets ? (
+          <GameTacOps side={side} onAddTacOp={onAddTacOp} onRemoveTacOp={onRemoveTacOp} />
+        ) : revealed ? (
+          <div className="revealed-tacop">
+            {tacOps.length === 0 && <p className="ops-note">No Tac Op picked.</p>}
+            {tacOps.map((o) => <details key={o.id}><summary>{o.name}</summary><div className="game-tacop-desc">{renderTacOpDesc(o.description)}</div></details>)}
+          </div>
+        ) : (
+          <p className="ops-note"><Lock size={13} /> {owner ? "Covered on this shared screen." : "Hidden until revealed."}</p>
+        )}
+        {peekButton}
+        {revealed ? (
+          <div className="ops-revealed">
+            <span><Eye size={13} /> Revealed to everyone</span>
+            {owner && score.tac === 0 && (side.scoredTacOps || []).length === 0 && <button className="link-btn" onClick={() => onPatch({ tacRevealed: false })}>Hide again</button>}
+          </div>
+        ) : owner && tacOps.length > 0 && (
+          <button className="btn btn-ghost ops-reveal" onClick={reveal}><Eye size={14} /> Reveal Tac Op</button>
+        )}
+        <VpRow label="Tac Op VP" value={score.tac} onChange={setTac} />
+      </section>
+
+      <section className="ops-section">
+        <div className="ops-title">Kill Op <span className="ops-total">{score.kill} VP</span></div>
+        <p className="ops-note">{sideKills(side)} kills from the pips · {enemies} enemy operatives at the start · kill grade {grade} of 5</p>
+        <div className="grade-row">
+          {thresholds.map((needed, i) => (
+            <span key={i} className={"grade-cell" + (grade > i ? " on" : "")}><b>{i + 1}</b><small>{needed} kill{needed === 1 ? "" : "s"}</small></span>
+          ))}
+        </div>
+        <p className="ops-note">1 VP per grade, plus 1 VP at the end for the highest grade.</p>
+      </section>
+
+      <section className="ops-section">
+        <div className="ops-title">Primary Op</div>
+        {ended ? (
+          <p className="ops-primary-reveal">{primary ? `${OP_LABEL[primary]}: +${score.bonus} VP bonus` : "No primary op was chosen."}</p>
+        ) : secrets ? (
+          <>
+            <div className="seg primary-seg">
+              {OP_KEYS.map((k) => (
+                <button key={k} className={"seg-btn" + (primary === k ? " on" : "")} disabled={!canChoose} onClick={() => choosePrimary(k)}>{OP_LABEL[k]}</button>
+              ))}
+            </div>
+            <p className="ops-note">
+              {canChoose && tp <= 1 && "Pick secretly during turning point 1. At the end it adds half that op's VP, rounded up."}
+              {canChoose && tp > 1 && "This should have been picked in turning point 1. Check with the table before picking now."}
+              {!canChoose && "Locked in. It's revealed when the battle ends."}
+            </p>
+          </>
+        ) : (
+          <p className="ops-note"><Lock size={13} /> {primary ? "Chosen. Secret until the battle ends." : owner ? "Not chosen yet." : "Secret until the battle ends."}</p>
+        )}
+        {!ended && peekButton}
+      </section>
+    </div>
+  );
+}
+
+function FinalScores({ sides }) {
+  const rows = sides.map((s, i) => ({ s, score: scoreFor(sides, i, true) })).sort((a, b) => b.score.total - a.score.total);
+  return (
+    <div className="final-scores">
+      <div className="ops-title">Final scores</div>
+      {rows.map(({ s, score }) => (
+        <div key={s.id} className="final-row" style={{ borderLeftColor: groupColor(s) }}>
+          <span className="final-name">{s.name}</span>
+          <span className="final-total">{score.total} VP</span>
+          <span className="final-split">{scoreSplit(score)}{score.other ? ` · Other ${score.other}` : ""} · Primary {s.primaryOp ? `${OP_LABEL[s.primaryOp]} +${score.bonus}` : "none"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function GameTacOps({ side, onAddTacOp, onRemoveTacOp }) {
   const [picking, setPicking] = useState(false);
   const [openDesc, setOpenDesc] = useState(null);
   const ktId = resolveKtId(side.teamName || '', side.killteamId);
   const selected = side.tacOps || [];
-  const scored = side.scoredTacOps || [];
   const archetypes = archetypesMap[ktId] || [];
   const universalOps = tacopsData.universal.filter(op => archetypes.includes(op.archetype));
   const selectedIds = new Set(selected.map(o => o.id));
@@ -3158,16 +3349,10 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp, pickOnly = 
       )}
 
       {selected.map(op => {
-        const isScored = !pickOnly && scored.includes(op.id);
         const isOpen = openDesc === op.id;
         return (
-          <div key={op.id} className={"game-tacop-row" + (isScored ? " scored" : "")}>
+          <div key={op.id} className="game-tacop-row">
             <div className="game-tacop-main">
-              {!pickOnly && (
-                <button className="game-tacop-score" onClick={() => onScoreTacOp(op.id)} title={isScored ? "Mark unscored" : "Mark scored"}>
-                  {isScored ? <CheckSquare size={16} /> : <Square size={16} />}
-                </button>
-              )}
               <button className="game-tacop-name" onClick={() => setOpenDesc(isOpen ? null : op.id)}>
                 {op.name}
                 <ChevronRight size={12} className={"tacop-chevron" + (isOpen ? " open" : "")} />
@@ -3205,9 +3390,12 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp, pickOnly = 
   );
 }
 
-function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, pinnedOpId, onPin, onBackToMine, readOnly = false, ownsSide = true }) {
+const MAX_KILL_PIPS = 40;
+
+function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, pinnedOpId, onPin, onBackToMine, readOnly = false, ownsSide = true }) {
   const [sideNotesOpen, setSideNotesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [opsOpen, setOpsOpen] = useState(false);
   const [stratOpen, setStratOpen] = useState(false);
   const [ffOpen, setFfOpen] = useState(false);
   const diceOpen = diceState.open;
@@ -3218,8 +3406,8 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
   const normalKills = side.normalKills || 0;
   const smallKills = side.smallKills || 0;
   const capturePoints = side.capturePoints || [false, false, false];
-  const killVp = normalKills + Math.floor(smallKills / 2);
-  const totalVp = side.vp + killVp;
+  const score = scoreFor(sides, sideIdx, ops.ended);
+  const pipCount = Math.min(MAX_KILL_PIPS, Math.max(8, enemyStartCount(sides, sideIdx)));
 
   return (
     <div className={"panel" + (readOnly ? " panel-readonly" : "")}>
@@ -3255,10 +3443,10 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
 
         <div className="res-block kills-combo">
           <div className="kills-section">
-            <div className="res-lbl kills-lbl-normal"><Skull size={18} /> Kills <span className="kills-rate">1=1VP</span></div>
+            <div className="res-lbl kills-lbl-normal"><Skull size={18} /> Kills <span className="kills-rate">Kill Op</span></div>
             <div className="kills-section-row">
               <div className="kill-pips">
-                {Array.from({ length: 8 }).map((_, i) => (
+                {Array.from({ length: Math.max(pipCount, normalKills) }).map((_, i) => (
                   <button
                     key={i}
                     className={"kill-pip kill-pip-normal" + (i < normalKills ? " on" : "")}
@@ -3267,15 +3455,15 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
                   />
                 ))}
               </div>
-              {normalKills > 0 && <div className="kill-vp kill-vp-normal">+{normalKills}</div>}
+              {normalKills > 0 && <div className="kill-vp kill-vp-normal">{normalKills}</div>}
             </div>
           </div>
           <div className="kills-divider" />
           <div className="kills-section">
-            <div className="res-lbl kills-lbl-small"><Skull size={18} /> Small <span className="kills-rate">2=1VP</span></div>
+            <div className="res-lbl kills-lbl-small"><Skull size={18} /> Small <span className="kills-rate">2=1 kill</span></div>
             <div className="kills-section-row">
               <div className="kill-pips">
-                {Array.from({ length: 8 }).map((_, i) => (
+                {Array.from({ length: Math.max(pipCount, smallKills) }).map((_, i) => (
                   <button
                     key={i}
                     className={"kill-pip kill-pip-small" + (i < smallKills ? " on" : "")}
@@ -3284,7 +3472,7 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
                   />
                 ))}
               </div>
-              {smallKills > 0 && <div className="kill-vp kill-vp-small">+{Math.floor(smallKills / 2)}</div>}
+              {smallKills > 0 && <div className="kill-vp kill-vp-small">{Math.floor(smallKills / 2)}</div>}
             </div>
           </div>
         </div>
@@ -3306,16 +3494,23 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
 
         <div className="res-block amber">
           <div className="res-lbl"><Flag size={18} /> Victory Points</div>
+          <div className="vp-total">{score.total}</div>
+          <div className="score-split">{scoreSplit(score)}{score.bonus ? ` · Primary +${score.bonus}` : ""}</div>
           <div className="vp-adjust-row">
-            <button className="vp-adj-btn" onClick={() => onVp(Math.max(0, side.vp - 1))} disabled={side.vp <= 0}><Minus size={14} /></button>
-            <div className="vp-total">{totalVp}</div>
-            <button className="vp-adj-btn" onClick={() => onVp(side.vp + 1)}><Plus size={14} /></button>
+            <span className="other-vp-lbl">Other VP</span>
+            <button className="vp-adj-btn" onClick={() => onVp(Math.max(0, side.vp - 1))} disabled={side.vp <= 0} aria-label="decrease Other VP"><Minus size={14} /></button>
+            <span className="other-vp-val">{side.vp || 0}</span>
+            <button className="vp-adj-btn" onClick={() => onVp((side.vp || 0) + 1)} aria-label="increase Other VP"><Plus size={14} /></button>
           </div>
         </div>
 
         <button className={"res-block rules-inline-btn" + (showRules ? " on" : "")} onClick={onToggleRules}>
           <ScrollText size={26} />
           <span>Rules</span>
+        </button>
+        <button className={"res-block rules-inline-btn view-ok" + (opsOpen ? " on" : "")} onClick={() => setOpsOpen(v => !v)}>
+          <Target size={26} />
+          <span>Ops</span>
         </button>
         <TeamRulesLink team={{ name: side.teamName, killteamId: side.killteamId }} block />
         <button className={"res-block rules-inline-btn" + (sideNotesOpen ? " on" : "")} onClick={() => setSideNotesOpen(v => !v)}>
@@ -3331,6 +3526,11 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
           <span>Log{logEntries && logEntries.length > 0 ? ` (${logEntries.length})` : ""}</span>
         </button>
       </div>
+      {opsOpen && (
+        <OpsPanel side={side} sideIdx={sideIdx} sides={sides} tp={tp} owner={ownsSide} {...ops}
+          onLog={log} onAddTacOp={onAddTacOp} onRemoveTacOp={onRemoveTacOp} />
+      )}
+
       {sideNotesOpen && (
         <textarea
           className="side-notes-input"
@@ -3516,10 +3716,6 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
               </div>
             </div>
           )}
-          {ownsSide
-            ? <GameTacOps side={side} onAddTacOp={onAddTacOp} onRemoveTacOp={onRemoveTacOp} onScoreTacOp={onScoreTacOp} />
-            : <div className="tacops-hidden"><Lock size={13} /> Tac ops are hidden</div>
-          }
         </div>
       </div>
     </div>
@@ -4779,6 +4975,47 @@ select.inp{appearance:none}
 .turn-bar.mine .turn-sub{color:#fff}
 .turn-order-btn{background:none;border:1px solid var(--line2);border-radius:2px;color:var(--muted);padding:0 8px;cursor:pointer;display:flex;align-items:center}
 @media (max-width:480px){.turn-bar{gap:4px;padding:6px}.turn-btn{font-size:14px;letter-spacing:.3px;padding:9px 7px}.turn-order-btn{padding:0 6px}.turn-name{font-size:17px}.turn-mid{padding:0 2px}}
+.side-tab-ops{font-family:var(--mono);font-size:11px;color:var(--muted2)}
+.score-split{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.other-vp-lbl{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.other-vp-val{font-family:var(--mono);font-size:18px;font-weight:700;min-width:20px;text-align:center}
+.ops-panel{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.ops-section{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.ops-title{display:flex;justify-content:space-between;gap:8px;font-family:var(--display);font-weight:700;font-size:17px;letter-spacing:1px;text-transform:uppercase;color:var(--amber)}
+.ops-total{color:var(--text)}
+.ops-note{margin:0;font-size:13px;color:var(--muted);display:block;line-height:1.4}
+.ops-note svg{vertical-align:-2px}
+.crit-text{font-size:14px;line-height:1.45}
+.crit-text p{margin:0 0 7px}
+.crit-text ul{margin:0 0 7px;padding-left:18px}
+.ops-credit{margin:0;font-size:11px;color:var(--muted2)}
+.ops-credit a{color:var(--teal)}
+.crit-select{background:var(--bg);border:1px solid var(--line2);border-radius:2px;color:var(--text);font-size:16px;padding:9px 10px;width:100%}
+.op-vp-row{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:8px}
+.op-vp-lbl{flex:1;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.5px;text-transform:uppercase}
+.op-vp-val{font-family:var(--mono);font-size:22px;font-weight:700;min-width:40px;text-align:center}
+.op-vp-val small{font-size:12px;color:var(--muted2)}
+.op-vp-row .vp-adj-btn{width:38px;height:38px;display:flex;align-items:center;justify-content:center}
+.ops-panel .game-tacops{margin-bottom:0}
+.peek-btn,.ops-reveal{align-self:flex-start;display:flex;align-items:center;gap:6px}
+.peek-btn{background:none;border:1px dashed var(--line2);border-radius:2px;color:var(--muted);font-size:13px;padding:7px 10px;cursor:pointer}
+.ops-revealed{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.ops-revealed svg{vertical-align:-2px}
+.revealed-tacop summary{cursor:pointer;font-weight:600}
+.grade-row{display:flex;gap:4px}
+.grade-cell{flex:1;display:flex;flex-direction:column;align-items:center;border:1px solid var(--line2);border-radius:2px;padding:4px 2px;color:var(--muted)}
+.grade-cell b{font-family:var(--display);font-size:18px}
+.grade-cell small{font-family:var(--mono);font-size:10px;white-space:nowrap}
+.grade-cell.on{background:var(--amber);border-color:var(--amber);color:#111}
+.primary-seg{margin:0}
+.primary-seg .seg-btn:disabled{cursor:default}
+.primary-seg .seg-btn:disabled:not(.on){opacity:.4}
+.ops-primary-reveal{margin:0;font-weight:600}
+.final-scores{background:var(--panel);border:1px solid var(--gold);border-radius:2px;padding:12px;margin:10px 12px;display:flex;flex-direction:column;gap:8px}
+.final-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-left:4px solid;padding-left:8px}
+.final-name{font-family:var(--display);font-weight:700;font-size:20px}
+.final-total{font-family:var(--mono);font-weight:700;font-size:20px;color:var(--gold)}
+.final-split{grid-column:1/-1;font-family:var(--mono);font-size:12px;color:var(--muted)}
 .turn-order-section{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:10px 12px}
 .turn-order-head{display:flex;align-items:center;gap:6px;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;color:var(--amber);margin-bottom:6px}
 .turn-order{display:flex;flex-direction:column;gap:6px;margin-bottom:4px}
@@ -5249,6 +5486,8 @@ select.inp{appearance:none}
 .readonly-banner{display:flex;align-items:center;gap:7px;padding:6px 12px;background:rgba(255,255,255,.04);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);margin:-16px -16px 12px}
 .panel-readonly button,.panel-readonly input,.panel-readonly select,.panel-readonly textarea{pointer-events:none;cursor:default}
 .panel-readonly .readonly-banner{pointer-events:auto}
+.panel-readonly button.view-ok{pointer-events:auto;cursor:pointer}
+.panel-readonly .ops-panel summary,.panel-readonly .ops-credit a{pointer-events:auto}
 .panel-readonly .readonly-banner .back-to-mine{pointer-events:auto;cursor:pointer}
 .back-to-mine{margin-left:auto;display:flex;align-items:center;gap:5px;background:var(--amber);border:0;border-radius:2px;color:#111;font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.5px;text-transform:uppercase;padding:7px 10px}
 .tacops-hidden{display:flex;align-items:center;gap:7px;padding:10px 0;font-size:13px;color:var(--muted2);font-style:italic}
