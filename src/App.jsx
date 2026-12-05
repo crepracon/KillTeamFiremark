@@ -18,7 +18,7 @@ import baselineFingerprints from "./data/kt24_rules_baseline.json";
 import { fingerprintTeam, teamContentHash } from "./lib/ruleSignature.js";
 import {
   isCarried, carriedWeapons, weaponKey, findLibraryOperative, compareWithDatacard,
-  weaponOptionViolations, defaultLoadout, countCarriedWeapon,
+  weaponOptionViolations, defaultLoadout, countCarriedWeapon, libraryRoster,
 } from "./lib/loadout.js";
 
 /* ------------------------------------------------------------------ */
@@ -769,8 +769,8 @@ function TeamsView({ teams, setTeams, storagePersisted }) {
       ...libTeam,
       id: uid(),
       killteamId,
-      operatives: libTeam.operatives.map((o) => ({
-        ...o, id: uid(),
+      operatives: libraryRoster(compositionRules[libTeam.name], libTeam.name, libTeam.operatives).map(({ libOp: o, name }) => ({
+        ...o, id: uid(), name,
         libraryName: o.name,
         weapons: defaultLoadout(compositionRules[libTeam.name], libTeam.name, o).map((w) => ({ ...w, id: uid() })),
       })),

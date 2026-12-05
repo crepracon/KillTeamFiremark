@@ -756,7 +756,7 @@
       "name": "Exaction Squad Proctor-Exactant",
       "weaponOptions": [
         "Combat shotgun; Repression baton",
-        "Shotpistol; Dominator maul & assault shield"
+        "Shot pistol; Dominator maul & assault shield"
       ]
     },
     "operatives": [
@@ -1111,7 +1111,7 @@
     "leader": {
       "name": "Hearthkyn Salvager Theyn",
       "weaponOptions": [
-        "One of (Autoch-pattern bolt pistol / Autoch-pattern bolter / Bolt revolver / EtaCarn plasma pistol / Ion blaster / Ion pistol); optionally Concavite gauntlet or plasma weapon"
+        "One of (Autoch-pattern bolt pistol / Autoch-pattern bolter / Bolt revolver / EtaCarn plasma pistol / Ion blaster / Ion pistol); Concussion gauntlet or Plasma weapon"
       ]
     },
     "operatives": [
@@ -1673,7 +1673,7 @@
       "name": "Kommando Boss Nob",
       "weaponOptions": [
         "Slugga; Big choppa",
-        "Slugga; Power klaw"
+        "Slugga; Power claw"
       ]
     },
     "operatives": [

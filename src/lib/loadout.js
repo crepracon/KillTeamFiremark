@@ -154,6 +154,38 @@ export function weaponOptionViolations(rules, team, libTeam) {
   return out;
 }
 
+// The operatives a team starts with when added from the library. Normally one
+// of each datacard. When the rules fix the whole roster ("2 Tomb Crawlers +
+// 3 Warriors") and every datacard is accounted for, it arrives complete, with
+// copies named "Name 2", "Name 3". Teams you pick operatives for, or whose
+// datacards don't line up with the fixed list, are left as one of each.
+export function libraryRoster(rules, teamName, libOps) {
+  const asIs = libOps.map((libOp) => ({ libOp, name: libOp.name }));
+  const fixed = rules?.fixedOperatives || [];
+  if (!fixed.length || rules.selectionCount !== 0 || rules.operatives?.length) return asIs;
+  const strip = (n) => stripTeamPrefix(n, teamName).toLowerCase();
+  const find = (ruleName) => {
+    const theirs = strip(ruleName);
+    return libOps.find((o) => strip(o.name) === theirs)
+      || libOps.find((o) => strip(o.name).endsWith(" " + theirs));
+  };
+  const counts = new Map();
+  for (const rule of fixed) {
+    const hit = find(rule.name);
+    if (!hit) return asIs;
+    counts.set(hit, rule.count || 1);
+  }
+  if (rules.leader?.name) {
+    const hit = find(rules.leader.name);
+    if (!hit) return asIs;
+    if (!counts.has(hit)) counts.set(hit, 1);
+  }
+  if (counts.size !== libOps.length) return asIs;
+  return libOps.flatMap((libOp) => Array.from({ length: counts.get(libOp) }, (_, i) => ({
+    libOp, name: i ? `${libOp.name} ${i + 1}` : libOp.name,
+  })));
+}
+
 // Weapons for an operative freshly added from the library: where it has
 // options, only the first option's weapons are ticked.
 export function defaultLoadout(rules, teamName, libOp) {
