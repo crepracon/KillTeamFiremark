@@ -16,6 +16,10 @@ import jointOpsData from "./data/joint_ops.json";
 import ktMeta from "./data/kt24_meta.json";
 import baselineFingerprints from "./data/kt24_rules_baseline.json";
 import { fingerprintTeam, teamContentHash } from "./lib/ruleSignature.js";
+import {
+  isCarried, carriedWeapons, weaponKey, findLibraryOperative, compareWithDatacard,
+  weaponOptionViolations, defaultLoadout, countCarriedWeapon,
+} from "./lib/loadout.js";
 
 /* ------------------------------------------------------------------ */
 /* storage                                                            */
@@ -293,16 +297,14 @@ function checkTeamComposition(team) {
   // 5. Weapon limits
   for (const wl of rules.weaponLimits || []) {
     const key = wl.weapon.toLowerCase().split("(")[0].split(",")[0].trim();
-    let count = 0;
-    for (const op of ops) {
-      for (const w of op.weapons || []) {
-        if ((w.name || "").toLowerCase().includes(key)) count++;
-      }
-    }
+    const count = countCarriedWeapon(ops, key);
     if (count > wl.max) {
       violations.push(`${count}× ${wl.weapon} (max ${wl.max})`);
     }
   }
+
+  // 6. Each operative with weapon options must carry exactly one of them
+  violations.push(...weaponOptionViolations(rules, team, libraryTeams.find((l) => l.name === team.name)));
 
   return violations;
 }
@@ -770,7 +772,7 @@ function TeamsView({ teams, setTeams, storagePersisted }) {
       operatives: libTeam.operatives.map((o) => ({
         ...o, id: uid(),
         libraryName: o.name,
-        weapons: o.weapons.map((w) => ({ ...w, id: uid() })),
+        weapons: defaultLoadout(compositionRules[libTeam.name], libTeam.name, o).map((w) => ({ ...w, id: uid() })),
       })),
       ploys: libTeam.ploys.map((p) => ({ ...p, id: uid() })),
       equipment: libTeam.equipment.map((e) => ({ ...e, id: uid(), selected: false })),
@@ -1485,17 +1487,62 @@ function TeamEditor({ team, onChange, onBack }) {
       {tab === "equip" && <EquipEditor team={team} set={set} />}
       {tab === "tacops" && <TacOpsViewer team={team} />}
 
-      {opEdit && <OperativeEditor op={opEdit} onSave={saveOp} onClose={() => setOpEdit(null)} />}
+      {opEdit && <OperativeEditor team={team} op={opEdit} onSave={saveOp} onClose={() => setOpEdit(null)} />}
     </div>
   );
 }
 
-function OperativeEditor({ op, onSave, onClose }) {
+function WeaponTick({ on, name, onClick }) {
+  return (
+    <button type="button" className={"weap-tick" + (on ? " on" : "")} onClick={onClick}
+      role="checkbox" aria-checked={on} aria-label={`carry ${name || "weapon"}`}>
+      {on ? <CheckSquare size={20} /> : <Square size={20} />}
+    </button>
+  );
+}
+
+function OperativeEditor({ team, op, onSave, onClose }) {
   const [d, setD] = useState(op);
   const [removedWeapon, setRemovedWeapon] = useState(null);
+  const [addedIds, setAddedIds] = useState(() => new Set());
   const set = (p) => setD({ ...d, ...p });
   const setW = (i, p) => set({ weapons: d.weapons.map((w, j) => (j === i ? { ...w, ...p } : w)) });
 
+  const ktId = team.killteamId || team.source?.killteamId || resolveKtId(team.name || "", null);
+  const libOp = findLibraryOperative(libraryTeamByKtId(ktId), op);
+  const { datacardIds, missing } = compareWithDatacard(d.weapons, libOp);
+  const missingGroups = [];
+  for (const w of missing) {
+    const key = weaponKey(w.name);
+    const group = missingGroups.find((g) => g.key === key);
+    if (group) group.profiles.push(w);
+    else missingGroups.push({ key, profiles: [w] });
+  }
+
+  // All profiles of one weapon share a tick. A row with no name yet stands alone.
+  const groupKey = (w) => weaponKey(w.name) || w.id;
+  const withCarried = (w, on) => {
+    const { carried, ...rest } = w;
+    return on ? rest : { ...rest, carried: false };
+  };
+  // Ticking also copies in any datacard profiles of this weapon that are gone.
+  const setGroupCarried = (key, on) => {
+    const weapons = d.weapons.map((w) => (groupKey(w) === key ? withCarried(w, on) : w));
+    if (on) {
+      const restored = missing.filter((w) => weaponKey(w.name) === key).map((w) => ({ ...w, id: uid() }));
+      const last = weapons.reduce((at, w, i) => (groupKey(w) === key ? i : at), -1);
+      weapons.splice(last < 0 ? weapons.length : last + 1, 0, ...restored);
+    }
+    setRemovedWeapon(null);
+    set({ weapons });
+  };
+
+  const addWeapon = () => {
+    const id = uid();
+    setRemovedWeapon(null);
+    setAddedIds((prev) => new Set([...prev, id]));
+    set({ weapons: [...d.weapons, { id, name: "", atk: "", skill: "", dmg: "" }] });
+  };
   const removeWeapon = (i) => {
     setRemovedWeapon({ weapon: d.weapons[i], index: i });
     set({ weapons: d.weapons.filter((_, j) => j !== i) });
@@ -1522,17 +1569,43 @@ function OperativeEditor({ op, onSave, onClose }) {
       </div>
 
       <div className="sub-head"><Swords size={14} /> Weapons</div>
-      {d.weapons.map((w, i) => (
-        <div key={w.id} className="weap-row">
-          <input className="inp grow" placeholder="Weapon name" value={w.name} onChange={(e) => setW(i, { name: e.target.value })} />
-          <input className="inp tiny" placeholder="A" value={w.atk} onChange={(e) => setW(i, { atk: e.target.value })} />
-          <input className="inp tiny" placeholder="Hit" value={w.skill} onChange={(e) => setW(i, { skill: e.target.value })} />
-          <input className="inp small" placeholder="Dmg" value={w.dmg} onChange={(e) => setW(i, { dmg: e.target.value })} />
-          <button className="icon-btn danger" onClick={() => removeWeapon(i)}><X size={15} /></button>
+      <p className="muted-p weap-hint">Tick the weapons this operative carries. Only ticked weapons go into a battle.</p>
+      {d.weapons.map((w, i) => {
+        const key = groupKey(w);
+        const first = d.weapons.findIndex((x) => groupKey(x) === key) === i;
+        const on = isCarried(w);
+        const custom = addedIds.has(w.id) || !datacardIds.has(w.id);
+        return (
+          <div key={w.id} className={"weap-row" + (on ? "" : " unticked")}>
+            {first
+              ? <WeaponTick on={on} name={w.name} onClick={() => setGroupCarried(key, !on)} />
+              : <span className="weap-tick linked" title="Shares the tick above">└</span>}
+            <input className="inp grow" placeholder="Weapon name" value={w.name} onChange={(e) => setW(i, { name: e.target.value })} />
+            <input className="inp tiny" placeholder="A" value={w.atk} onChange={(e) => setW(i, { atk: e.target.value })} />
+            <input className="inp tiny" placeholder="Hit" value={w.skill} onChange={(e) => setW(i, { skill: e.target.value })} />
+            <input className="inp small" placeholder="Dmg" value={w.dmg} onChange={(e) => setW(i, { dmg: e.target.value })} />
+            {custom
+              ? <button className="icon-btn danger weap-del" onClick={() => removeWeapon(i)} aria-label="delete weapon"><X size={15} /></button>
+              : <span className="weap-del" />}
+          </div>
+        );
+      })}
+      {missingGroups.map((g) => (
+        <div key={g.key} className="weap-card-group">
+          <WeaponTick on={false} name={g.profiles[0].name} onClick={() => setGroupCarried(g.key, true)} />
+          <div className="weap-card-lines">
+            {g.profiles.map((w, i) => (
+              <div key={i} className="weap-card-line">
+                <span className="weap-card-name">{w.name}</span>
+                <span className="weap-card-stats">A {w.atk} · Hit {w.skill} · Dmg {w.dmg}</span>
+              </div>
+            ))}
+            <span className="weap-card-tag">from datacard</span>
+          </div>
         </div>
       ))}
       <div className="weap-row-actions">
-        <button className="add-row sm" onClick={() => { setRemovedWeapon(null); set({ weapons: [...d.weapons, { id: uid(), name: "", atk: "", skill: "", dmg: "" }] }); }}>
+        <button className="add-row sm" onClick={addWeapon}>
           <Plus size={15} /> Add weapon
         </button>
         {removedWeapon && (
@@ -2353,7 +2426,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
       cp: t.cpStart, vp: 0, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
       tacOps: [], scoredTacOps: [],
       ploys: t.ploys, equipment: t.equipment.filter((e) => e.selected),
-      ops: t.operatives.map((o) => ({ ...o, cur: o.wounds, activated: false, baseApl: o.apl || 0, apSpent: 0, aplEffects: [] })),
+      ops: t.operatives.map((o) => ({ ...o, weapons: carriedWeapons(o.weapons), cur: o.wounds, activated: false, baseApl: o.apl || 0, apSpent: 0, aplEffects: [] })),
     };
   };
 
@@ -3569,9 +3642,9 @@ function OperativeCard({ op, onChange, onLog, activatedOpName, cp, onCp, sideIdx
           <div className="injured-penalty">−1 Hit · −2" Move</div>
         )}
 
-        {op.weapons.length > 0 && (
+        {carriedWeapons(op.weapons).length > 0 && (
           <div className="op-weapons">
-            {op.weapons.map((w) => {
+            {carriedWeapons(op.weapons).map((w) => {
               const rc = w.rc || (w.type === "melee" ? "melee" : "short");
               return (
               <div key={w.id} className="op-weap">
@@ -4220,6 +4293,24 @@ select.inp{appearance:none}
 .grid4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px}
 .sub-head{display:flex;align-items:center;gap:6px;font-family:var(--display);font-weight:600;letter-spacing:1.5px;text-transform:uppercase;font-size:14px;color:var(--amber);margin:14px 0 8px}
 .weap-row{display:flex;align-items:center;gap:6px}
+.weap-row.unticked .inp{opacity:.45}
+.weap-hint{margin:0 0 6px}
+.weap-tick{width:26px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:3px 0;color:var(--muted);cursor:pointer}
+.weap-tick.on{color:var(--amber)}
+.weap-tick.linked{cursor:default;font-family:var(--mono);color:var(--muted2)}
+.weap-del{width:30px;flex-shrink:0}
+@media (max-width:560px){
+  .weap-row{flex-wrap:wrap;justify-content:flex-start}
+  .weap-row .inp.grow{flex:1 1 calc(100% - 32px);min-width:0}
+  .weap-row .weap-tick+.inp.grow+.inp{margin-left:32px}
+  .weap-row .weap-del{margin-left:auto}
+}
+.weap-card-group{display:flex;align-items:flex-start;gap:6px;border:1px dashed var(--line2);border-radius:2px;padding:6px 8px 6px 0}
+.weap-card-lines{display:flex;flex-direction:column;gap:2px;min-width:0}
+.weap-card-line{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;opacity:.65}
+.weap-card-name{font-family:var(--display);font-weight:600;font-size:17px}
+.weap-card-stats{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.weap-card-tag{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--teal)}
 
 /* stepper */
 .stepper{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line2);border-radius:2px;overflow:hidden}
