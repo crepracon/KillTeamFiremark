@@ -28,6 +28,7 @@ import {
 } from "./lib/turns.js";
 import {
   OP_CAP, OP_KEYS, OP_LABEL, killThresholds, sideKills, enemyStartCount, killGrade, scoreFor, tacRevealed,
+  awardCapturePoints,
 } from "./lib/ops.js";
 
 /* ------------------------------------------------------------------ */
@@ -2729,15 +2730,24 @@ function TurnBar({ side, mine, waiting, canBack, canEnd, onBack, onEnd, onShow, 
   );
 }
 
-function awardCaptureVps(sides) {
-  const counts = sides.map(s => (s.capturePoints || []).filter(Boolean).length);
-  const max = Math.max(...counts);
-  const uniqueLeader = max > 0 && counts.filter(c => c === max).length === 1;
-  return sides.map((s, i) => {
-    const pts = counts[i];
-    const bonus = (uniqueLeader && pts === max) ? 1 : 0;
-    return (pts > 0 || bonus > 0) ? { ...s, vp: s.vp + pts + bonus } : s;
-  });
+const captureNote = (lines) => (lines.length ? { id: uid(), lines } : null);
+
+// Short on-screen note of the capture-point VP just handed out.
+function CaptureToast({ note }) {
+  // Whatever was already there when this screen opened is old news.
+  const [seen, setSeen] = useState(note?.id || null);
+  const show = !!note && note.id !== seen;
+  useEffect(() => {
+    if (!show) return undefined;
+    const timer = setTimeout(() => setSeen(note.id), 8000);
+    return () => clearTimeout(timer);
+  }, [show, note?.id]);
+  if (!show) return null;
+  return (
+    <button className="capture-toast" onClick={() => setSeen(note.id)} role="status">
+      {Object.values(note.lines || {}).map((line, i) => <span key={i}>{line}</span>)}
+    </button>
+  );
 }
 
 function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayerIndex, isHost }) {
@@ -2840,17 +2850,20 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         fbUpdate(fbRef(db, `games/${gameId}`), { phase: "firefight", undoAdvance: null, turnPos: 0, askOrder: null });
       } else if (game.tp >= 4) {
         // End of TP4 firefight → complete the battle
-        const finalSides = awardCaptureVps(game.sides);
-        const updates = { phase: "completed", undoAdvance: null, turnPos: 0, askOrder: null };
-        finalSides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
+        const capture = awardCapturePoints(game.sides);
+        const updates = { phase: "completed", undoAdvance: null, turnPos: 0, askOrder: null, captureNote: captureNote(capture.lines) };
+        capture.sides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
         fbUpdate(fbRef(db, `games/${gameId}`), updates);
+        capture.lines.forEach((text) => log(text));
       } else {
         const newTp = game.tp + 1;
-        const newSides = readySidesForNewTurningPoint(awardCaptureVps(game.sides));
+        const capture = awardCapturePoints(game.sides);
+        const newSides = readySidesForNewTurningPoint(capture.sides);
         // Keep the sides exactly as they were, so Back can undo a mis-tap.
-        const updates = { tp: newTp, phase: "strategy", turnPos: 0, askOrder: true, undoAdvance: { tp: game.tp, sides: game.sides, turnOrder: getTurnOrder(game) } };
+        const updates = { tp: newTp, phase: "strategy", turnPos: 0, askOrder: true, captureNote: captureNote(capture.lines), undoAdvance: { tp: game.tp, sides: game.sides, turnOrder: getTurnOrder(game) } };
         newSides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
         fbUpdate(fbRef(db, `games/${gameId}`), updates);
+        capture.lines.forEach((text) => log(text));
         fbPush(fbRef(db, `games/${gameId}/log`), { id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() });
       }
     } else {
@@ -2859,29 +2872,33 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         const rest = { ...kept, turnPos: 0, askOrder: false };
         if (g.phase === "initiative") return { ...g, phase: "strategy", turnPos: 0, askOrder: true };
         if (g.phase === "strategy") return { ...rest, phase: "firefight" };
+        const capture = awardCapturePoints(g.sides);
+        // Newest first, like the rest of the log.
+        const captured = capture.lines.map((text) => ({ id: uid(), tp: g.tp, phase: "firefight", text, ts: Date.now() })).reverse();
         if (g.tp >= 4) {
           // End of TP4 firefight → complete the battle
-          return { ...rest, phase: "completed", sides: awardCaptureVps(g.sides) };
+          return { ...rest, phase: "completed", sides: capture.sides, captureNote: captureNote(capture.lines), log: [...captured, ...g.log] };
         }
         const newTp = g.tp + 1;
         return {
           ...g, tp: newTp, phase: "strategy", turnPos: 0, askOrder: true,
-          sides: readySidesForNewTurningPoint(awardCaptureVps(g.sides)),
+          sides: readySidesForNewTurningPoint(capture.sides),
+          captureNote: captureNote(capture.lines),
           undoAdvance: { tp: g.tp, sides: g.sides, turnOrder: getTurnOrder(g) },
-          log: [{ id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() }, ...g.log],
+          log: [{ id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() }, ...captured, ...g.log],
         };
       });
     }
   };
 
   // Back from the Strategy phase we just advanced into: put every side back
-  // exactly as it was (this also takes back the capture-point VPs).
+  // exactly as it was (this also restores the capture-point VP and lit pips).
   const canUndoAdvance = (g) =>
     g.phase === "strategy" && g.undoAdvance && g.undoAdvance.tp === g.tp - 1 && Array.isArray(g.undoAdvance.sides) && g.undoAdvance.sides.length === g.sides.length;
 
   const retreatPhase = () => {
     // Any phase change hands the turn back to the first player.
-    const reset = { turnPos: 0, askOrder: null };
+    const reset = { turnPos: 0, askOrder: null, captureNote: null };
     if (gameId) {
       if (game.phase === "initiative") return;
       if (canUndoAdvance(game)) {
@@ -3139,6 +3156,8 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         </Modal>
       )}
 
+      <CaptureToast note={game.captureNote} />
+
       {confirmEnd && (
         <Modal title="End this battle?" onClose={() => setConfirmEnd(false)}>
           <p className="muted-p">This clears the current game state. Your saved teams aren't affected.</p>
@@ -3238,6 +3257,7 @@ function OpsPanel({ side, sideIdx, sides, critOp, tp, ended, local, owner, canPi
           ? <CritOpSelect value="" onChange={(v) => { onCritOp(resolveCritOp(v)); setChangingCrit(false); }} />
           : <button className="link-btn" onClick={() => setChangingCrit(true)}>Change Crit Op</button>)}
         <VpRow label="Crit Op VP" value={score.crit} onChange={setCrit} />
+        <p className="ops-note">Capture-point VP are added here automatically when the Firefight phase ends.</p>
       </section>
 
       <section className="ops-section">
@@ -5016,6 +5036,7 @@ select.inp{appearance:none}
 .final-name{font-family:var(--display);font-weight:700;font-size:20px}
 .final-total{font-family:var(--mono);font-weight:700;font-size:20px;color:var(--gold)}
 .final-split{grid-column:1/-1;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.capture-toast{position:fixed;left:50%;transform:translateX(-50%);top:210px;z-index:80;width:max-content;max-width:calc(100% - 24px);display:flex;flex-direction:column;gap:3px;background:var(--panel2);border:1px solid var(--gold);border-radius:3px;box-shadow:0 6px 24px rgba(0,0,0,.6);color:var(--text);font-family:var(--display);font-weight:700;font-size:18px;padding:10px 18px;cursor:pointer;text-align:center}
 .turn-order-section{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:10px 12px}
 .turn-order-head{display:flex;align-items:center;gap:6px;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;color:var(--amber);margin-bottom:6px}
 .turn-order{display:flex;flex-direction:column;gap:6px;margin-bottom:4px}

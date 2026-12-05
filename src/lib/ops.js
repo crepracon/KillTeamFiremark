@@ -80,4 +80,19 @@ export function scoreFor(sides, idx, ended) {
   return { ...op, other, bonus, total: op.crit + op.tac + op.kill + other + bonus };
 }
 
-export const addCritVp = (side, amount) => ({ ...side, critVp: clamp((side.critVp || 0) + amount) });
+// End of the Firefight phase: 1 VP per marked capture pip, into the Crit Op
+// (so it can't pass 6), then every pip is cleared. `lines` says what happened.
+export function awardCapturePoints(sides) {
+  const lines = [];
+  const next = sides.map((side) => {
+    const marked = (side.capturePoints || []).filter(Boolean).length;
+    const before = clamp(side.critVp);
+    const critVp = clamp(before + marked);
+    if (marked) {
+      const capped = critVp - before < marked ? `, Crit Op is at its max of ${OP_CAP}` : "";
+      lines.push(`${side.name} +${critVp - before} VP (capture points${capped})`);
+    }
+    return { ...side, critVp, capturePoints: [false, false, false] };
+  });
+  return { sides: next, lines };
+}
