@@ -1,9 +1,11 @@
 ﻿import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Plus, Minus, Trash2, X, Check, ChevronLeft, ChevronRight,
   Shield, Swords, Skull, Play, RotateCcw, Users, Crosshair, Target,
   Zap, Flag, Pencil, ArrowLeft, Footprints, Package, ScrollText, Copy, Search,
   Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download, Upload, Share2, Undo2,
+  ArrowUp, ArrowDown, ListOrdered,
 } from "lucide-react";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, describeOnlineError, withTimeout, isOnlineError } from "./firebase.js";
@@ -20,6 +22,9 @@ import {
   isCarried, carriedWeapons, weaponKey, findLibraryOperative, compareWithDatacard,
   weaponOptionViolations, defaultLoadout, countCarriedWeapon, libraryRoster,
 } from "./lib/loadout.js";
+import {
+  getTurnOrder, getTurnPos, currentSideIdx, previousSideIdx, moveItem, turnPosAfterReorder, turnOrderWithout,
+} from "./lib/turns.js";
 
 /* ------------------------------------------------------------------ */
 /* storage                                                            */
@@ -2319,8 +2324,10 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
   const removeSide = async (idx) => {
     const newSides = game.sides.filter((_, i) => i !== idx);
     const sidesObj = newSides.reduce((acc, s, i) => ({ ...acc, [i]: s }), {});
-    await fbSet(fbRef(db, `games/${gameId}/sides`), sidesObj);
+    await fbUpdate(fbRef(db, `games/${gameId}`), { sides: sidesObj, turnOrder: turnOrderWithout(game, idx), turnPos: 0 });
   };
+
+  const setOrder = (turnOrder) => fbUpdate(fbRef(db, `games/${gameId}`), { turnOrder, turnPos: 0 });
 
   const allJoined = game.sides.every((s) => s.ownerId);
 
@@ -2360,6 +2367,12 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
               )}
             </div>
           ))}
+        </div>
+
+        <div className="turn-order-section">
+          <div className="turn-order-head"><ListOrdered size={13} /> Turn order</div>
+          <p className="lobby-tacops-note">{isHost ? "Roll initiative, then set who goes first." : "The host sets the order."}</p>
+          <TurnOrderEditor sides={game.sides} order={getTurnOrder(game)} onChange={setOrder} readOnly={!isHost} />
         </div>
 
         {mySide && (
@@ -2432,11 +2445,18 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
 
   const canStart = players.length >= 2 && players.every((p) => p.teamId && reviewedTeams.some((t) => t.id === p.teamId));
 
+  // Turn order is kept as player ids so it survives adding and removing players.
+  const [orderIds, setOrderIds] = useState([]);
+  const kept = orderIds.filter((id) => players.some((p) => p.id === id));
+  const orderedIds = [...kept, ...players.map((p) => p.id).filter((id) => !kept.includes(id))];
+  const turnOrder = orderedIds.map((id) => players.findIndex((p) => p.id === id));
+
   const start = () => {
     if (!canStart) return;
     setGame({
       tp: 1, phase: "initiative",
       sides: players.map(buildSide).filter(Boolean),
+      turnOrder, turnPos: 0,
       log: [{ id: uid(), tp: 1, phase: "initiative", text: "Battle begins — Initiative Phase.", ts: Date.now() }],
     });
   };
@@ -2457,6 +2477,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
         hostId: playerId,
         status: "lobby",
         sides: sides.reduce((acc, s, i) => ({ ...acc, [i]: s }), {}),
+        turnOrder: sides.map((_, i) => i), turnPos: 0,
         log: {},
       }));
       await withTimeout(fbPush(fbRef(db, `games/${code}/log`), {
@@ -2589,6 +2610,13 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
           <button className="add-row" onClick={addPlayer}><Plus size={16} /> Add player</button>
         )}
 
+        {mode === "solo" && (
+          <div className="turn-order-section">
+            <div className="turn-order-head"><ListOrdered size={13} /> Turn order</div>
+            <TurnOrderEditor sides={players} order={turnOrder} onChange={(next) => setOrderIds(next.map((i) => players[i].id))} />
+          </div>
+        )}
+
         <div className="setup-hint">
           {mode === "online"
             ? "You'll control the first player slot. Others join with the code after you create the game."
@@ -2609,6 +2637,76 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
         )}
       </div>
     </div>
+  );
+}
+
+const groupColor = (side) => GROUP_COLORS[(side?.group ?? 0) % GROUP_COLORS.length];
+const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th"}`;
+const orderText = (sides, order) => order.map((i) => sides[i]?.name).join(" → ");
+
+// Up/down list of who plays 1st, 2nd, 3rd… `order` is a list of side indexes.
+function TurnOrderEditor({ sides, order, onChange, allowSitOut = false, readOnly = false }) {
+  const out = sides.map((_, i) => i).filter((i) => !order.includes(i));
+  return (
+    <div className="turn-order">
+      {order.map((sideIdx, pos) => (
+        <div key={sideIdx} className="turn-order-row" style={{ borderLeftColor: groupColor(sides[sideIdx]) }}>
+          <span className="turn-order-num">{ordinal(pos + 1)}</span>
+          <span className="turn-order-name">{sides[sideIdx]?.name}</span>
+          {!readOnly && (
+            <>
+              {allowSitOut && order.length > 1 && (
+                <button className="turn-order-sit" onClick={() => onChange(order.filter((i) => i !== sideIdx))}>Sit out</button>
+              )}
+              <button className="icon-btn" disabled={pos === 0} onClick={() => onChange(moveItem(order, pos, -1))} aria-label={`move ${sides[sideIdx]?.name} up`}><ArrowUp size={16} /></button>
+              <button className="icon-btn" disabled={pos === order.length - 1} onClick={() => onChange(moveItem(order, pos, 1))} aria-label={`move ${sides[sideIdx]?.name} down`}><ArrowDown size={16} /></button>
+            </>
+          )}
+        </div>
+      ))}
+      {out.map((sideIdx) => (
+        <div key={sideIdx} className="turn-order-row sitting" style={{ borderLeftColor: groupColor(sides[sideIdx]) }}>
+          <span className="turn-order-num">—</span>
+          <span className="turn-order-name">{sides[sideIdx]?.name} (sitting out)</span>
+          {!readOnly && <button className="turn-order-sit" onClick={() => onChange([...order, sideIdx])}>Add back</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Host's picker: either the initiative question at a new turning point, or a
+// mid-game edit.
+function TurnOrderModal({ game, asking, onSame, onSave, onClose }) {
+  const [draft, setDraft] = useState(() => getTurnOrder(game));
+  return (
+    <Modal title={asking ? `Turning Point ${game.tp}: who goes first?` : "Turn order"} onClose={onClose}>
+      <p className="muted-p">{asking ? "Roll initiative at the table, then set the order." : "Change who plays when. Sit out a player who has been wiped out."}</p>
+      <TurnOrderEditor sides={game.sides} order={draft} onChange={setDraft} allowSitOut />
+      <div className="modal-actions">
+        <button className="btn btn-ghost" onClick={asking ? onSame : onClose}>{asking ? "Same order" : "Cancel"}</button>
+        <button className="btn btn-amber" onClick={() => onSave(draft)}>{asking ? "Use this order" : "Save order"}</button>
+      </div>
+    </Modal>
+  );
+}
+
+// Fixed just above the Teams / Battle tabs.
+function TurnBar({ side, mine, waiting, canBack, canEnd, onBack, onEnd, onShow, onEditOrder }) {
+  const [slot, setSlot] = useState(null);
+  useEffect(() => { setSlot(document.getElementById("turnbar-slot")); }, []);
+  if (!slot || !side) return null;
+  return createPortal(
+    <div className={"turn-bar" + (mine ? " mine" : "")} style={{ "--team": groupColor(side) }}>
+      <button className="turn-btn" onClick={onBack} disabled={!canBack}><ChevronLeft size={18} /> Back</button>
+      <button className="turn-mid" onClick={onShow}>
+        <span className="turn-name">{mine ? "Your turn" : `${side.name}'s turn`}</span>
+        {waiting && <span className="turn-sub">Host is choosing who goes first…</span>}
+      </button>
+      {onEditOrder && <button className="turn-order-btn" onClick={onEditOrder} aria-label="edit turn order" title="Turn order"><ListOrdered size={18} /></button>}
+      <button className="turn-btn end" onClick={onEnd} disabled={!canEnd}>End Turn <ChevronRight size={18} /></button>
+    </div>,
+    slot,
   );
 }
 
@@ -2718,28 +2816,29 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
     if (gameOver) return;
     if (gameId) {
       if (game.phase === "initiative") {
-        fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy" });
+        fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy", turnPos: 0, askOrder: true });
       } else if (game.phase === "strategy") {
-        fbUpdate(fbRef(db, `games/${gameId}`), { phase: "firefight", undoAdvance: null });
+        fbUpdate(fbRef(db, `games/${gameId}`), { phase: "firefight", undoAdvance: null, turnPos: 0, askOrder: null });
       } else if (game.tp >= 4) {
         // End of TP4 firefight → complete the battle
         const finalSides = awardCaptureVps(game.sides);
-        const updates = { phase: "completed", undoAdvance: null };
+        const updates = { phase: "completed", undoAdvance: null, turnPos: 0, askOrder: null };
         finalSides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
         fbUpdate(fbRef(db, `games/${gameId}`), updates);
       } else {
         const newTp = game.tp + 1;
         const newSides = readySidesForNewTurningPoint(awardCaptureVps(game.sides));
         // Keep the sides exactly as they were, so Back can undo a mis-tap.
-        const updates = { tp: newTp, phase: "strategy", undoAdvance: { tp: game.tp, sides: game.sides } };
+        const updates = { tp: newTp, phase: "strategy", turnPos: 0, askOrder: true, undoAdvance: { tp: game.tp, sides: game.sides, turnOrder: getTurnOrder(game) } };
         newSides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
         fbUpdate(fbRef(db, `games/${gameId}`), updates);
         fbPush(fbRef(db, `games/${gameId}/log`), { id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() });
       }
     } else {
       setGame((g) => {
-        const { undoAdvance, ...rest } = g;
-        if (g.phase === "initiative") return { ...g, phase: "strategy" };
+        const { undoAdvance, ...kept } = g;
+        const rest = { ...kept, turnPos: 0, askOrder: false };
+        if (g.phase === "initiative") return { ...g, phase: "strategy", turnPos: 0, askOrder: true };
         if (g.phase === "strategy") return { ...rest, phase: "firefight" };
         if (g.tp >= 4) {
           // End of TP4 firefight → complete the battle
@@ -2747,9 +2846,9 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         }
         const newTp = g.tp + 1;
         return {
-          ...g, tp: newTp, phase: "strategy",
+          ...g, tp: newTp, phase: "strategy", turnPos: 0, askOrder: true,
           sides: readySidesForNewTurningPoint(awardCaptureVps(g.sides)),
-          undoAdvance: { tp: g.tp, sides: g.sides },
+          undoAdvance: { tp: g.tp, sides: g.sides, turnOrder: getTurnOrder(g) },
           log: [{ id: uid(), tp: newTp, phase: "strategy", text: `— Turning Point ${newTp} —`, ts: Date.now() }, ...g.log],
         };
       });
@@ -2762,33 +2861,102 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
     g.phase === "strategy" && g.undoAdvance && g.undoAdvance.tp === g.tp - 1 && Array.isArray(g.undoAdvance.sides) && g.undoAdvance.sides.length === g.sides.length;
 
   const retreatPhase = () => {
+    // Any phase change hands the turn back to the first player.
+    const reset = { turnPos: 0, askOrder: null };
     if (gameId) {
       if (game.phase === "initiative") return;
       if (canUndoAdvance(game)) {
-        const updates = { tp: game.undoAdvance.tp, phase: "firefight", undoAdvance: null };
+        const updates = { tp: game.undoAdvance.tp, phase: "firefight", undoAdvance: null, ...reset, turnOrder: game.undoAdvance.turnOrder || getTurnOrder(game) };
         game.undoAdvance.sides.forEach((s, idx) => { updates[`sides/${idx}`] = s; });
         fbUpdate(fbRef(db, `games/${gameId}`), updates);
         fbPush(fbRef(db, `games/${gameId}/log`), { id: uid(), tp: game.undoAdvance.tp, phase: "firefight", text: `↩ Back to Turning Point ${game.undoAdvance.tp} (new turning point undone)`, ts: Date.now() });
         return;
       }
-      if (game.phase === "firefight") fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy" });
-      else if (game.tp <= 1) fbUpdate(fbRef(db, `games/${gameId}`), { phase: "initiative" });
-      else fbUpdate(fbRef(db, `games/${gameId}`), { tp: game.tp - 1, phase: "firefight" });
+      if (game.phase === "firefight") fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy", ...reset });
+      else if (game.tp <= 1) fbUpdate(fbRef(db, `games/${gameId}`), { phase: "initiative", ...reset });
+      else fbUpdate(fbRef(db, `games/${gameId}`), { tp: game.tp - 1, phase: "firefight", ...reset });
     } else {
       setGame((g) => {
         if (g.phase === "initiative") return g;
         if (canUndoAdvance(g)) {
           const { undoAdvance, ...rest } = g;
           return {
-            ...rest, tp: undoAdvance.tp, phase: "firefight", sides: undoAdvance.sides,
+            ...rest, ...reset, tp: undoAdvance.tp, phase: "firefight", sides: undoAdvance.sides,
+            turnOrder: undoAdvance.turnOrder || getTurnOrder(g),
             log: [{ id: uid(), tp: undoAdvance.tp, phase: "firefight", text: `↩ Back to Turning Point ${undoAdvance.tp} (new turning point undone)`, ts: Date.now() }, ...g.log],
           };
         }
-        if (g.phase === "firefight") return { ...g, phase: "strategy" };
-        if (g.tp <= 1) return { ...g, phase: "initiative" };
-        return { ...g, tp: g.tp - 1, phase: "firefight" };
+        if (g.phase === "firefight") return { ...g, ...reset, phase: "strategy" };
+        if (g.tp <= 1) return { ...g, ...reset, phase: "initiative" };
+        return { ...g, ...reset, tp: g.tp - 1, phase: "firefight" };
       });
     }
+  };
+
+  /* ---- turns ---- */
+  const turnOrder = getTurnOrder(game);
+  const turnPos = getTurnPos(game);
+  const turnIdx = currentSideIdx(game);
+  const passedIdx = previousSideIdx(game);
+  const ownsIdx = (i) => !!gameId && game.sides[i]?.ownerId === playerId;
+  const showTurns = game.phase === "strategy" || game.phase === "firefight";
+  const canEndTurn = !gameId || isHost || ownsIdx(turnIdx);
+  const canTurnBack = passedIdx !== null && (!gameId || isHost || ownsIdx(passedIdx));
+
+  // Ignore a second tap that lands right after the turn has just changed.
+  const lastTurnChange = useRef(0);
+  useEffect(() => { lastTurnChange.current = Date.now(); }, [turnPos, game.phase, game.tp]);
+  const tooSoon = () => {
+    if (Date.now() - lastTurnChange.current < 700) return true;
+    lastTurnChange.current = Date.now();
+    return false;
+  };
+
+  // Move the turn by +1 or −1, but only if it's still where this device saw
+  // it, so two people pressing at once can't skip a player.
+  const shiftTurn = (expected, step) => {
+    const next = expected + step;
+    if (next < 0) return;
+    const nameAt = (p) => game.sides[turnOrder[p % turnOrder.length]]?.name;
+    const text = step > 0 ? `${nameAt(expected)} ended their turn — ${nameAt(next)}'s turn` : `Turn back to ${nameAt(next)}`;
+    if (gameId) {
+      fbTransaction(fbRef(db, `games/${gameId}/turnPos`), (current) => ((current ?? 0) === expected ? next : undefined))
+        .then((result) => { if (result.committed) log(text); });
+    } else {
+      const entry = { id: uid(), tp: game.tp, phase: game.phase, text, ts: Date.now() };
+      setGame((g) => (getTurnPos(g) === expected ? { ...g, turnPos: next, log: [entry, ...g.log] } : g));
+    }
+  };
+
+  const [expendAsk, setExpendAsk] = useState(null);
+  const endTurn = () => {
+    if (tooSoon()) return;
+    const op = game.sides[turnIdx]?.ops.find((o) => o.id === pinned[turnIdx]);
+    if (op && !opIsDown(op) && opStatus(op) === "ready") setExpendAsk({ sideIdx: turnIdx, op, pos: turnPos });
+    else shiftTurn(turnPos, 1);
+  };
+  const answerExpend = (markIt) => {
+    const { sideIdx, op, pos } = expendAsk;
+    setExpendAsk(null);
+    if (markIt) {
+      patchSide(sideIdx, (s) => ({ ...s, ops: s.ops.map((o) => (o.id === op.id ? { ...o, ...expendPatch(o) } : o)) }));
+      pinOp(sideIdx, null);
+      log(`${game.sides[sideIdx].name} · ${op.name}: expended`);
+    }
+    shiftTurn(pos, 1);
+  };
+
+  const [editingOrder, setEditingOrder] = useState(false);
+  const askingOrder = !!game.askOrder && !gameOver;
+  const patchGame = (fields) => {
+    if (gameId) fbUpdate(fbRef(db, `games/${gameId}`), fields);
+    else setGame((g) => ({ ...g, ...fields }));
+  };
+  const closeOrder = () => { setEditingOrder(false); if (askingOrder) patchGame({ askOrder: null }); };
+  const saveOrder = (next) => {
+    patchGame({ turnOrder: next, turnPos: askingOrder ? 0 : turnPosAfterReorder(game, next), askOrder: null });
+    setEditingOrder(false);
+    log(`Turn order: ${orderText(game.sides, next)}`);
   };
 
   const canRetreat = !(game.phase === "initiative") && !gameOver;
@@ -2848,14 +3016,17 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
           const totalVp = s.vp + (s.normalKills || 0) + Math.floor((s.smallKills || 0) / 2);
           const living = s.ops.filter((o) => !opIsDown(o));
           const readyCount = living.filter((o) => opStatus(o) === "ready").length;
+          const hasTurn = showTurns && turnIdx === i;
           return (
-            <button key={i} className={"side-tab" + (!showRules && active === i ? " on" : "")} onClick={() => { setShowRules(false); setActive(i); }}
+            <button key={i} className={"side-tab" + (!showRules && active === i ? " on" : "") + (hasTurn ? " has-turn" : "")} onClick={() => { setShowRules(false); setActive(i); }}
               style={{
-                borderBottomColor: !showRules && active === i ? GROUP_COLORS[(s.group ?? 0) % GROUP_COLORS.length] : "transparent",
-                background: !showRules && active === i ? GROUP_COLORS[(s.group ?? 0) % GROUP_COLORS.length] + "26" : undefined,
+                "--team": groupColor(s),
+                borderBottomColor: !showRules && active === i ? groupColor(s) : "transparent",
+                background: !showRules && active === i ? groupColor(s) + "26" : undefined,
               }}>
+              {hasTurn && <span className="side-tab-turn"><Play size={10} /> Turn</span>}
               <span className="side-tab-name">
-                <span className="ally-dot" style={{ background: GROUP_COLORS[(s.group ?? 0) % GROUP_COLORS.length] }} />
+                <span className="ally-dot" style={{ background: groupColor(s) }} />
                 {s.name}
               </span>
               <span className="side-tab-stats"><Zap size={12} />{s.cp} · <Flag size={12} />{totalVp}</span>
@@ -2911,6 +3082,35 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         diceState={perPlayerDice[active] || { open: false, count: 4, type: 6, results: [] }}
         onDiceState={updateDice}
       />}
+
+      {showTurns && (
+        <TurnBar
+          side={game.sides[turnIdx]}
+          mine={ownsIdx(turnIdx)}
+          waiting={askingOrder && !isHost}
+          canBack={canTurnBack}
+          canEnd={canEndTurn}
+          onBack={() => { if (!tooSoon()) shiftTurn(turnPos, -1); }}
+          onEnd={endTurn}
+          onShow={() => { setShowRules(false); setActive(turnIdx); }}
+          onEditOrder={isHost ? () => setEditingOrder(true) : null}
+        />
+      )}
+
+      {isHost && (askingOrder || editingOrder) && (
+        <TurnOrderModal key={askingOrder ? `ask-${game.tp}` : "edit"} game={game} asking={askingOrder}
+          onSame={closeOrder} onSave={saveOrder} onClose={closeOrder} />
+      )}
+
+      {expendAsk && (
+        <Modal title={`Mark ${expendAsk.op.name} Expended?`} onClose={() => setExpendAsk(null)}>
+          <p className="muted-p">It's still pinned and Ready.</p>
+          <div className="modal-actions">
+            <button className="btn btn-ghost" onClick={() => answerExpend(false)}>No, just end turn</button>
+            <button className="btn btn-amber" onClick={() => answerExpend(true)}>Yes, mark Expended</button>
+          </div>
+        </Modal>
+      )}
 
       {confirmEnd && (
         <Modal title="End this battle?" onClose={() => setConfirmEnd(false)}>
@@ -4125,6 +4325,8 @@ export default function App() {
         {view === "play" && <PlayView teams={teams} game={game} setGame={setGame} gameId={gameId} setGameId={setGameId} playerId={playerId} />}
       </div>
 
+      <div id="turnbar-slot" />
+
       <RuleTooltipOverlay tooltip={ruleTooltip} onClose={() => setRuleTooltip(null)} />
 
       {battleBlock && (
@@ -4571,11 +4773,12 @@ select.inp{appearance:none}
 .turn-btn.end{background:var(--amber);border-color:var(--amber);color:#111}
 .turn-btn:disabled{opacity:.3;cursor:default}
 .turn-mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:none;border:1px solid transparent;border-radius:2px;cursor:pointer;color:var(--team)}
-.turn-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.5px}
+.turn-name{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-align:center;line-height:1.1;font-family:var(--display);font-weight:700;font-size:19px;letter-spacing:.3px}
 .turn-sub{font-size:11px;color:var(--muted)}
 .turn-bar.mine .turn-mid{background:var(--team);color:#fff;box-shadow:0 0 12px var(--team)}
 .turn-bar.mine .turn-sub{color:#fff}
 .turn-order-btn{background:none;border:1px solid var(--line2);border-radius:2px;color:var(--muted);padding:0 8px;cursor:pointer;display:flex;align-items:center}
+@media (max-width:480px){.turn-bar{gap:4px;padding:6px}.turn-btn{font-size:14px;letter-spacing:.3px;padding:9px 7px}.turn-order-btn{padding:0 6px}.turn-name{font-size:17px}.turn-mid{padding:0 2px}}
 .turn-order-section{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:10px 12px}
 .turn-order-head{display:flex;align-items:center;gap:6px;font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;color:var(--amber);margin-bottom:6px}
 .turn-order{display:flex;flex-direction:column;gap:6px;margin-bottom:4px}

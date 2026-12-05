@@ -125,7 +125,11 @@ export function normalizeGame(raw) {
   let undoAdvance = null;
   if (raw.undoAdvance && raw.undoAdvance.sides) {
     const undoSides = deepNormalize(raw.undoAdvance.sides);
-    if (Array.isArray(undoSides)) undoAdvance = { tp: raw.undoAdvance.tp, sides: undoSides.map(normalizeSide) };
+    if (Array.isArray(undoSides)) {
+      undoAdvance = { tp: raw.undoAdvance.tp, sides: undoSides.map(normalizeSide) };
+      if (raw.undoAdvance.turnOrder) undoAdvance.turnOrder = Object.values(raw.undoAdvance.turnOrder);
+    }
   }
-  return { ...raw, sides, log, undoAdvance };
+  const turnOrder = raw.turnOrder ? Object.values(raw.turnOrder) : [];
+  return { ...raw, sides, log, undoAdvance, turnOrder };
 }
