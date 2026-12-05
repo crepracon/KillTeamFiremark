@@ -568,7 +568,8 @@
     "leader": {
       "name": "Watchmaster",
       "weaponOptions": [
-        "Boltgun; Bayonet; plus one of (Bolt pistol / Plasma pistol / Relic laspistol) and one of (Chainsword / Power weapon)"
+        "Boltgun; Bayonet",
+        "One of (Bolt pistol / Plasma pistol / Relic laspistol); one of (Chainsword / Power weapon)"
       ]
     },
     "fixedOperatives": [
@@ -1311,13 +1312,17 @@
         {
           "name": "Skitarii Ranger Alpha",
           "weaponOptions": [
-            "Galvanic rifle; Gun butt or Master-crafted radium pistol; Power weapon; plus Arc pistol or Phosphor blast pistol; Arc maul or Taser goad"
+            "Galvanic rifle; Gun butt",
+            "Master-crafted radium pistol; Power weapon",
+            "One of (Arc pistol / Phosphor blast pistol); one of (Arc maul / Taser goad)"
           ]
         },
         {
           "name": "Skitarii Vanguard Alpha",
           "weaponOptions": [
-            "Radium carbine; Gun butt or Master-crafted radium pistol; Power weapon; plus Arc pistol or Phosphor blast pistol; Arc maul or Taser goad"
+            "Radium carbine; Gun butt",
+            "Master-crafted radium pistol; Power weapon",
+            "One of (Arc pistol / Phosphor blast pistol); one of (Arc maul / Taser goad)"
           ]
         }
       ]
@@ -1435,7 +1440,8 @@
     "leader": {
       "name": "Navis Sergeant-At-Arms",
       "weaponOptions": [
-        "Navis shotgun; Navis hatchet; Bolt pistol or Heirloom autopistol; Chainsword or Power weapon"
+        "Navis shotgun; Navis hatchet",
+        "One of (Bolt pistol / Heirloom autopistol); one of (Chainsword / Power weapon)"
       ]
     },
     "operatives": [
@@ -2824,8 +2830,7 @@
     "leader": {
       "name": "XV26 Stealth Battlesuit Shas'Vre",
       "weaponOptions": [
-        "Pulse pistol",
-        "Burst cannon or Fusion blaster"
+        "Pulse pistol; Burst cannon or Fusion blaster"
       ]
     },
     "fixedOperatives": [
