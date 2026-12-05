@@ -3396,6 +3396,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
   const [sideNotesOpen, setSideNotesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
+  const [invOpen, setInvOpen] = useState(false);
   const [stratOpen, setStratOpen] = useState(false);
   const [ffOpen, setFfOpen] = useState(false);
   const diceOpen = diceState.open;
@@ -3513,6 +3514,10 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           <span>Ops</span>
         </button>
         <TeamRulesLink team={{ name: side.teamName, killteamId: side.killteamId }} block />
+        <button className={"res-block rules-inline-btn view-ok" + (invOpen ? " on" : "")} onClick={() => setInvOpen(v => !v)}>
+          <Package size={26} />
+          <span>Inventory</span>
+        </button>
         <button className={"res-block rules-inline-btn" + (sideNotesOpen ? " on" : "")} onClick={() => setSideNotesOpen(v => !v)}>
           <Pencil size={26} />
           <span>Notes</span>
@@ -3529,6 +3534,17 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
       {opsOpen && (
         <OpsPanel side={side} sideIdx={sideIdx} sides={sides} tp={tp} owner={ownsSide} {...ops}
           onLog={log} onAddTacOp={onAddTacOp} onRemoveTacOp={onRemoveTacOp} />
+      )}
+
+      {invOpen && (
+        <div className="inventory-panel">
+          <div className="ops-title">Inventory</div>
+          {side.equipment.length === 0
+            ? <p className="ops-note">No equipment chosen for this game — pick it in Your Kill Teams before starting.</p>
+            : side.equipment.map((e) => (
+              <div key={e.id} className="equip-item"><b>{e.name}</b>{e.text && <span>{highlightMods(e.text)}</span>}</div>
+            ))}
+        </div>
       )}
 
       {sideNotesOpen && (
@@ -3703,19 +3719,6 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
               );
             })}
           </div>
-        </div>
-
-        <div className="side-col-menus">
-          {side.equipment.length > 0 && (
-            <div className="ploy-equip-row">
-              <div className="ploy-section-head equip-head"><Package size={12} /> Equipment</div>
-              <div className="equip-inline">
-                {side.equipment.map((e) => (
-                  <div key={e.id} className="equip-item"><b>{e.name}</b>{e.text && <span>{highlightMods(e.text)}</span>}</div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
@@ -4813,7 +4816,7 @@ select.inp{appearance:none}
 .side-head-team{font-size:16px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:3px;text-align:center}
 
 .panel{padding:14px}
-.resources{display:flex;gap:8px;margin-bottom:8px;align-items:stretch;justify-content:center}
+.resources{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:stretch;justify-content:center}
 .res-block{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:2px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .res-block.amber{border-color:var(--amber-dim);align-items:center}
 .res-lbl{display:flex;align-items:center;gap:6px;font-family:var(--display);font-size:20px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
@@ -4882,18 +4885,15 @@ select.inp{appearance:none}
 .ploy-desc{font-size:17px;color:var(--text);line-height:1.35}
 .ploy-cost{font-family:var(--mono);font-weight:700;font-size:14px;background:rgba(212,184,74,.1);border:1px solid var(--amber-dim);color:var(--gold);padding:1px 5px;border-radius:2px;flex-shrink:0;margin-top:2px;white-space:nowrap}
 
-.ploy-equip-row{margin-top:4px}
-.equip-head{color:var(--amber) !important}
-.equip-inline{display:flex;flex-direction:column;gap:5px;margin-top:6px}
+.inventory-panel{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:10px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:7px}
 .equip-item{background:var(--bg2);border:1px solid var(--line);padding:8px 10px;border-radius:2px;font-size:15px;display:flex;flex-direction:column;gap:2px}
 .equip-item b{font-family:var(--display);letter-spacing:.3px;color:var(--amber)}
 .equip-item span{color:var(--muted)}
 
 /* side-by-side columns in battle panel */
 .side-columns{display:flex;gap:10px;align-items:flex-start;margin-top:4px}
-.side-col-ops{flex:1;min-width:0;max-width:45%}
-.side-col-menus{flex:1;min-width:0;display:flex;flex-direction:column;gap:0;padding-top:62px}
-@media(max-width:640px){.side-columns{flex-direction:column}.side-col-menus{width:100%}.side-col-ops{max-width:100%}}
+.side-col-ops{flex:1;min-width:0;max-width:760px;margin:0 auto}
+@media(max-width:640px){.side-columns{flex-direction:column}.side-col-ops{width:100%;max-width:100%}}
 
 /* operative quick-nav */
 .op-quicknav{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;position:sticky;top:0;z-index:10;background:var(--bg);padding:6px 0 8px}
