@@ -2888,6 +2888,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         otherSides={game.sides.map((s, i) => ({ sideIdx: i, name: s.name, ops: s.ops })).filter((x) => x.sideIdx !== active)}
         onAddAplEffect={addAplEffect}
         onRemoveAplEffect={removeAplEffect}
+        onBackToMine={gameId && myPlayerIndex >= 0 && myPlayerIndex !== active ? () => { setShowRules(false); setActive(myPlayerIndex); } : null}
         tp={game.tp}
         phase={game.phase}
         showRules={showRules}
@@ -2993,7 +2994,7 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp, pickOnly = 
   );
 }
 
-function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, readOnly = false, ownsSide = true }) {
+function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, onBackToMine, readOnly = false, ownsSide = true }) {
   const [sideNotesOpen, setSideNotesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [pinnedOpId, setPinnedOpId] = useState(null);
@@ -3015,6 +3016,7 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
       {readOnly && (
         <div className="readonly-banner">
           <Eye size={14} /> Viewing {side.name}'s side
+          {onBackToMine && <button className="back-to-mine" onClick={onBackToMine}><ArrowLeft size={14} /> Back to my side</button>}
         </div>
       )}
       <div className="side-head">
@@ -3187,13 +3189,13 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
         const ffPloys = side.ploys.filter((p) => p.type === "firefight");
         const isStrategy = phase === "strategy";
         const activePloys = side.activePloys || [];
-        const PloyRow = ({ p, locked }) => {
+        const PloyRow = ({ p, tag }) => {
           const isActive = activePloys.includes(p.id);
           return (
-            <div className={"ploy-row " + p.type + (locked ? " phase-locked" : "") + (isActive ? " ploy-active" : "")}>
-              <button className="ploy-body" onClick={() => !locked && onTogglePloy(p)}>
+            <div className={"ploy-row " + p.type + (isActive ? " ploy-active" : "")}>
+              <button className="ploy-body" onClick={() => onTogglePloy(p)}>
                 <div className="ploy-info">
-                  <span className="ploy-name">{shl(p.name)}</span>
+                  <span className="ploy-name">{shl(p.name)}{tag && <span className="ploy-tag">{tag}</span>}</span>
                   {p.text && <span className="ploy-desc">{highlightMods(p.text)}</span>}
                 </div>
                 <span className="ploy-cost">{p.cp}CP</span>
@@ -3215,7 +3217,7 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
                 </button>
                 {stratOpen && (
                   <div className="ploy-bar-body">
-                    {stratPloys.map((p) => <PloyRow key={p.id} p={p} locked={false} />)}
+                    {stratPloys.map((p) => <PloyRow key={p.id} p={p} />)}
                   </div>
                 )}
               </div>
@@ -3232,7 +3234,7 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
                 </button>
                 {ffOpen && (
                   <div className="ploy-bar-body">
-                    {ffPloys.map((p) => <PloyRow key={p.id} p={p} locked={isStrategy} />)}
+                    {ffPloys.map((p) => <PloyRow key={p.id} p={p} tag={isStrategy ? "Firefight" : null} />)}
                   </div>
                 )}
               </div>
@@ -4444,7 +4446,7 @@ select.inp{appearance:none}
 .ploy-section-head.strategy{color:var(--teal)}
 .ploy-section-head.firefight{color:var(--red)}
 .ploy-row{display:flex;align-items:flex-start;gap:7px}
-.ploy-row.phase-locked{opacity:.3;pointer-events:none}
+.ploy-tag{display:inline-block;margin-left:8px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border:1px solid var(--line2);border-radius:2px;padding:1px 5px;vertical-align:middle}
 .ploy-row.ploy-active .ploy-body{background:rgba(212,184,74,.06);border-color:var(--amber-dim)}
 .ploy-row.strategy.ploy-active .ploy-body{background:rgba(70,167,189,.25);border-color:rgba(70,167,189,.8)}
 .ploy-row.firefight.ploy-active .ploy-body{background:rgba(214,69,63,.07);border-color:rgba(214,69,63,.4)}
@@ -4995,6 +4997,8 @@ select.inp{appearance:none}
 .readonly-banner{display:flex;align-items:center;gap:7px;padding:6px 12px;background:rgba(255,255,255,.04);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);margin:-16px -16px 12px}
 .panel-readonly button,.panel-readonly input,.panel-readonly select,.panel-readonly textarea{pointer-events:none;cursor:default}
 .panel-readonly .readonly-banner{pointer-events:auto}
+.panel-readonly .readonly-banner .back-to-mine{pointer-events:auto;cursor:pointer}
+.back-to-mine{margin-left:auto;display:flex;align-items:center;gap:5px;background:var(--amber);border:0;border-radius:2px;color:#111;font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.5px;text-transform:uppercase;padding:7px 10px}
 .tacops-hidden{display:flex;align-items:center;gap:7px;padding:10px 0;font-size:13px;color:var(--muted2);font-style:italic}
 
 /* lobby */
