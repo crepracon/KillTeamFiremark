@@ -93,6 +93,7 @@ function normalizeSide(side) {
     weapons: op.weapons ? deepNormalize(op.weapons) : [],
     abilities: op.abilities ? deepNormalize(op.abilities) : [],
     // Firebase drops empty arrays and the app may write effects as objects.
+    ...(op.expiredEffects ? { expiredEffects: Object.values(op.expiredEffects).filter(Boolean) } : {}),
     aplEffects: Array.isArray(op.aplEffects) ? op.aplEffects.filter(Boolean)
       : op.aplEffects && typeof op.aplEffects === "object" ? Object.values(op.aplEffects).filter(Boolean)
       : [],
@@ -124,7 +125,11 @@ export function normalizeGame(raw) {
   let undoAdvance = null;
   if (raw.undoAdvance && raw.undoAdvance.sides) {
     const undoSides = deepNormalize(raw.undoAdvance.sides);
-    if (Array.isArray(undoSides)) undoAdvance = { tp: raw.undoAdvance.tp, sides: undoSides.map(normalizeSide) };
+    if (Array.isArray(undoSides)) {
+      undoAdvance = { tp: raw.undoAdvance.tp, sides: undoSides.map(normalizeSide) };
+      if (raw.undoAdvance.turnOrder) undoAdvance.turnOrder = Object.values(raw.undoAdvance.turnOrder);
+    }
   }
-  return { ...raw, sides, log, undoAdvance };
+  const turnOrder = raw.turnOrder ? Object.values(raw.turnOrder) : [];
+  return { ...raw, sides, log, undoAdvance, turnOrder };
 }
