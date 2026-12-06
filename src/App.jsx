@@ -2423,7 +2423,10 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
 
 function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
   const [mode, setMode] = useState("solo");
-  const reviewedTeams = teams.filter((t) => !isTeamFlagged(t));
+  // Only teams that are up to date and legal can be played. The others stay
+  // in the list, greyed out, so you can see why.
+  const teamProblems = new Map(teams.map((t) => [t.id, checkTeamComposition(t)]));
+  const reviewedTeams = teams.filter((t) => !isTeamFlagged(t) && teamProblems.get(t.id).length === 0);
   const [players, setPlayers] = useState([
     { id: uid(), name: "Player 1", teamId: reviewedTeams[0]?.id || "", group: 0 },
     { id: uid(), name: "Player 2", teamId: reviewedTeams[1]?.id || reviewedTeams[0]?.id || "", group: 1 },
@@ -2439,7 +2442,8 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
     setPlayers((ps) => (ps.length >= 6 ? ps : [...ps, { id: uid(), name: `Player ${ps.length + 1}`, teamId: reviewedTeams[0]?.id || "", group: ps.length % GROUP_COLORS.length }]));
   const removePlayer = (id) => setPlayers((ps) => (ps.length <= 2 ? ps : ps.filter((p) => p.id !== id)));
   const groupsUsed = new Set(players.map((p) => p.group)).size;
-  const flaggedCount = teams.length - reviewedTeams.length;
+  const flaggedCount = teams.filter((t) => isTeamFlagged(t)).length;
+  const illegalTeams = teams.filter((t) => !isTeamFlagged(t) && teamProblems.get(t.id).length > 0);
 
   const buildSide = (p) => {
     const t = teams.find((x) => x.id === p.teamId);
@@ -2587,6 +2591,11 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
           ⚠ {flaggedCount} team{flaggedCount > 1 ? "s" : ""} need review before they can be used — go to "Your Kill Teams" to review.
         </div>
       )}
+      {illegalTeams.length > 0 && (
+        <div className="backup-msg">
+          ⚠ Can't be played until fixed in "Your Kill Teams": {illegalTeams.map((t) => t.name).join(", ")}.
+        </div>
+      )}
 
       <div className="setup">
         {players.map((p, i) => (
@@ -2601,9 +2610,10 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
               <option value="">— pick a team —</option>
               {teams.map((t) => {
                 const flagged = isTeamFlagged(t);
+                const illegal = !flagged && teamProblems.get(t.id).length > 0;
                 return (
-                  <option key={t.id} value={t.id} disabled={flagged}>
-                    {t.name}{flagged ? " — needs review" : ""}
+                  <option key={t.id} value={t.id} disabled={flagged || illegal}>
+                    {t.name}{flagged ? " — needs review" : illegal ? " — needs fixing" : ""}
                   </option>
                 );
               })}
@@ -4501,7 +4511,6 @@ export default function App() {
     return () => unsub();
   }, [gameId]);
 
-  const [battleBlock, setBattleBlock] = useState(null);
 
   if (!loaded) return null;
 
@@ -4548,49 +4557,11 @@ export default function App() {
 
       <RuleTooltipOverlay tooltip={ruleTooltip} onClose={() => setRuleTooltip(null)} />
 
-      {battleBlock && (
-        <div className="modal-scrim" onClick={() => setBattleBlock(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-head">
-              <h3>Illegal Teams Detected</h3>
-              <button className="icon-btn" onClick={() => setBattleBlock(null)}><X size={18} /></button>
-            </div>
-            <div className="modal-body">
-              <p style={{color:"var(--muted)",marginBottom:14,lineHeight:1.5}}>
-                The following teams have composition errors and must be fixed before advancing to battle:
-              </p>
-              <ul style={{listStyle:"none",display:"flex",flexDirection:"column",gap:10}}>
-                {battleBlock.map(({name, violations}) => (
-                  <li key={name} style={{background:"var(--panel2)",borderRadius:8,padding:"10px 14px"}}>
-                    <div style={{fontFamily:"var(--display)",fontWeight:700,fontSize:15,color:"var(--amber)",marginBottom:4}}>{name}</div>
-                    {violations.map((v,i) => (
-                      <div key={i} style={{fontSize:13,color:"var(--red)",display:"flex",alignItems:"center",gap:6}}>
-                        <span>⚠</span><span>{v}</span>
-                      </div>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-              <button className="btn btn-amber" style={{marginTop:18,width:"100%"}}
-                onClick={() => { setBattleBlock(null); setView("teams"); }}>
-                Go Fix Teams
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <nav className="tabbar">
         <button className={"tab" + (view === "teams" ? " on" : "")} onClick={() => setView("teams")}>
           <Users size={20} /><span>Teams</span>
         </button>
-        <button className={"tab" + (view === "play" ? " on" : "")} onClick={() => {
-          const illegal = teams
-            .map(t => ({ name: t.name, violations: checkTeamComposition(t) }))
-            .filter(t => t.violations.length > 0);
-          if (illegal.length > 0) { setBattleBlock(illegal); return; }
-          setView("play");
-        }}>
+        <button className={"tab" + (view === "play" ? " on" : "")} onClick={() => setView("play")}>
           <Crosshair size={20} /><span>{game ? "Battle" : "Play"}</span>
           {game && <span className="tab-live" />}
         </button>
