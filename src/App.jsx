@@ -15,7 +15,7 @@ import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
 import ktMeta from "./data/kt24_meta.json";
 import baselineFingerprints from "./data/kt24_rules_baseline.json";
-import { fingerprintTeam, teamContentHash } from "./lib/ruleSignature.js";
+import { fingerprintTeam, teamContentHash, normalizeText } from "./lib/ruleSignature.js";
 
 /* ------------------------------------------------------------------ */
 /* storage                                                            */
@@ -209,7 +209,8 @@ function injuredHit(skill) {
 }
 
 function checkTeamComposition(team) {
-  const rules = compositionRules[team.name];
+  const checkFixed = ["ORK-NOB", "IMP-LOTD"].includes(team.killteamId);
+  const rules = compositionRules[checkFixed ? libraryTeamByKtId(team.killteamId)?.name : team.name];
   if (!rules) return [];
   const ops = team.operatives;
   if (!ops || ops.length === 0) return [];
@@ -260,6 +261,15 @@ function checkTeamComposition(team) {
   for (const op of ops) {
     const base = norm(typeName(op)).replace(/\s*\(.*?\)\s*$/, "").trim();
     nameCounts[base] = (nameCounts[base] || 0) + 1;
+  }
+
+  if (checkFixed) {
+    if (nameCounts[norm(rules.leader.name)] > 1) violations.push("Only one leader allowed");
+    for (const op of rules.fixedOperatives || []) {
+      if (nameCounts[norm(op.name)] !== op.count) violations.push(`Needs exactly ${op.count} ${op.name}`);
+    }
+    const selected = rules.operatives.reduce((n, op) => n + (nameCounts[norm(op.name)] || 0), 0);
+    if (selected !== rules.selectionCount) violations.push(`Choose ${rules.selectionCount} operatives from the selection list`);
   }
 
   // 3. Unique violations
@@ -358,6 +368,7 @@ function renderNotePara(text) {
 const GROUP_COLORS = ["#e9a23b", "#46a7bd", "#d6453f", "#5fae6e", "#a87bd6", "#d68a46"];
 
 const KT_ID_MAP = {
+  "Legion Of The Damned":"IMP-LOTD", "Nobz Mob":"ORK-NOB",
   "Angels Of Death":"IMP-AOD","Battleclade":"IMP-BC","Blades Of Khaine":"AEL-BOK",
   "Blooded":"CHAOS-BLD","Brood Brothers":"TYR-BBRO","Canoptek Circle":"NEC-CAN",
   "Celestian Insidiants":"IMP-CI","Chaos Cult":"CHAOS-CULT","Corsair Voidscarred":"AEL-COR",
@@ -463,7 +474,7 @@ function runSchemaMigrations(teams, fromVersion) {
 // --- Review-screen diff + update helpers -----------------------------
 
 function fieldsDiffer(a, b) {
-  return String(a ?? "") !== String(b ?? "");
+  return normalizeText(a) !== normalizeText(b);
 }
 
 // Compares one of my operatives against its current library counterpart
@@ -524,7 +535,7 @@ function diffTeamAgainstLibrary(team, libTeam) {
   const equipChanges = [];
   for (const e of team.equipment || []) {
     const libE = (libTeam.equipment || []).find((le) => le.name === e.name);
-    if (libE && fieldsDiffer(e.text, libE.text)) equipChanges.push({ label: e.name, kind: "changed" });
+    if (libE && fieldsDiffer(e.text, libE.text)) equipChanges.push({ label: e.name, kind: "changed", text: libE.text });
   }
   for (const e of libTeam.equipment || []) {
     if (!myEquipNames.has(e.name)) equipChanges.push({ label: e.name, kind: "new" });
@@ -1028,6 +1039,7 @@ function TeamReview({ team, libTeam, onApply, onKeep, onBack }) {
           {diff.equipChanges.map((eq, i) => (
             <div key={`e${i}`} className="review-line">
               {eq.kind === "new" ? <>New equipment available: <b>{eq.label}</b></> : <>Equipment text updated: <b>{eq.label}</b></>}
+              {eq.text && <details><summary>View current rule</summary>{highlightMods(eq.text)}</details>}
             </div>
           ))}
         </div>
@@ -1637,6 +1649,7 @@ const SPECIAL_RULES = [
 ];
 
 const TERRAIN_RULES = [
+  { name: "Volkus stronghold", desc: "The broken vent and all gaps in the upper floor are Blocking terrain. You can’t shoot through them between levels." },
   { name: "Heavy", desc: "Cover and obscure (only one by 1 terrain)." },
   { name: "Light", desc: "Cover only." },
   { name: "Accessible", desc: "1\" for moving through." },
@@ -2789,18 +2802,20 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         onSmallKills={(v) => patchSide(active, (s) => ({ ...s, smallKills: Math.max(0, Math.min(8, v)) }))}
         onCapturePoints={(v) => patchSide(active, (s) => ({ ...s, capturePoints: v }))}
         onOp={(opId, patch) => patchSide(active, (s) => ({ ...s, ops: s.ops.map((o) => (o.id === opId ? { ...o, ...patch } : o)) }))}
-        onTogglePloy={(p) => {
+        onTogglePloy={(p, vsStrategy = false) => {
           const s = game.sides[active];
           const isActive = (s.activePloys || []).includes(p.id);
-          if (!isActive && s.cp < p.cp) { log(`${s.name}: not enough CP for ${p.name}`); return; }
+          const cost = ployCost(s, p, vsStrategy);
+          if (!isActive && s.cp < cost) { log(`${s.name}: not enough CP for ${p.name}`); return; }
           patchSide(active, (ss) => ({
             ...ss,
-            cp: isActive ? ss.cp + p.cp : ss.cp - p.cp,
+            cp: isActive ? ss.cp + cost : ss.cp - cost,
+            ...(hasStrategySurcharge(p) ? { strategySurchargePloyId: !isActive && vsStrategy ? p.id : null } : {}),
             activePloys: isActive
               ? (ss.activePloys || []).filter(x => x !== p.id)
               : [...(ss.activePloys || []), p.id],
           }));
-          if (!isActive) log(`${s.name} used ${p.name} (−${p.cp} CP)`);
+          if (!isActive) log(`${s.name} used ${p.name} (−${cost} CP)`);
         }}
         onAddTacOp={(op) => patchSide(active, (s) => ({ ...s, tacOps: [...(s.tacOps || []), op] }))}
         onRemoveTacOp={(id) => patchSide(active, (s) => ({ ...s, tacOps: (s.tacOps || []).filter(o => o.id !== id), scoredTacOps: (s.scoredTacOps || []).filter(x => x !== id) }))}
@@ -2912,6 +2927,16 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp, onScoreTacOp, pickOnly = 
       )}
     </div>
   );
+}
+
+function hasStrategySurcharge(p) {
+  return p.name?.toLowerCase() === "absolute authority" && /additional CP.*strategy ploy/i.test(p.text || "");
+}
+
+function ployCost(side, p, vsStrategy = false) {
+  const active = (side.activePloys || []).includes(p.id);
+  const extra = active ? side.strategySurchargePloyId === p.id : vsStrategy;
+  return Number(p.cp) + (hasStrategySurcharge(p) && extra ? 1 : 0);
 }
 
 function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, onScoreTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, readOnly = false, ownsSide = true }) {
@@ -3110,6 +3135,14 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
         const activePloys = side.activePloys || [];
         const PloyRow = ({ p, locked }) => {
           const isActive = activePloys.includes(p.id);
+          if (!isActive && hasStrategySurcharge(p)) return (
+            <div className="rules-block">
+              <div className="ploy-name">{shl(p.name)}</div>
+              <div className="ploy-desc">{highlightMods(p.text)}</div>
+              <button className="btn" disabled={readOnly} onClick={() => onTogglePloy(p)}>Counter firefight · {ployCost(side,p)}CP</button>
+              <button className="btn" disabled={readOnly} onClick={() => onTogglePloy(p,true)}>Counter strategy · {ployCost(side,p,true)}CP</button>
+            </div>
+          );
           return (
             <div className={"ploy-row " + p.type + (locked ? " phase-locked" : "") + (isActive ? " ploy-active" : "")}>
               <button className="ploy-body" onClick={() => !locked && onTogglePloy(p)}>
@@ -3117,7 +3150,7 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
                   <span className="ploy-name">{shl(p.name)}</span>
                   {p.text && <span className="ploy-desc">{highlightMods(p.text)}</span>}
                 </div>
-                <span className="ploy-cost">{p.cp}CP</span>
+                <span className="ploy-cost">{ployCost(side,p)}CP</span>
               </button>
             </div>
           );
@@ -3153,7 +3186,7 @@ function SidePanel({ side, onCp, onVp, onNormalKills, onSmallKills, onCapturePoi
                 </button>
                 {ffOpen && (
                   <div className="ploy-bar-body">
-                    {ffPloys.map((p) => <PloyRow key={p.id} p={p} locked={isStrategy} />)}
+                    {ffPloys.map((p) => <PloyRow key={p.id} p={p} locked={isStrategy && !hasStrategySurcharge(p)} />)}
                   </div>
                 )}
               </div>
@@ -3283,7 +3316,7 @@ const endActivationEffects = (effects) =>
 // Strategy phase, Ready step: "Each player readies all friendly operatives."
 function readySidesForNewTurningPoint(sides) {
   return sides.map((s) => ({
-    ...s, usedPloys: [], activePloys: [],
+    ...s, usedPloys: [], activePloys: [], strategySurchargePloyId: null,
     ops: s.ops.map((o) => {
       if (opIsDown(o)) return o;
       let effects = opAplEffects(o);

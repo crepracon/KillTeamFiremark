@@ -10,7 +10,7 @@
                           "id":  "universal-seek-and-destroy-dominate",
                           "archetype":  "Seek And Destroy",
                           "name":  "Dominate",
-                          "description":  "**Reveal:** The first time an enemy operative is incapacitated by a friendly operative.\n\n**Additional Rules:**\n\nEach time a friendly operative incapacitates an enemy operative, that friendly operative gains one of your\nor two of your Dominate tokens if that enemy operative had a Wounds stat of 12 or more.\n\n**Victory Points:**\n\nAt the end of the third and fourth turning point, you can remove Dominate tokens from friendly operatives that aren\u0027t incapacitated. For each you remove, you score 1VP.\n\nYou cannot score more than 3VP from this op per turning point."
+                          "description":  "**Reveal:** Reveal when a friendly operative first incapacitates an enemy operative.\n\n**Additional Rules:**\n\nThe friendly operative earns one Dominate token for each enemy it incapacitates. It earns two instead if that enemy's Wounds stat was 13 or higher.\n\n**Victory Points:**\n\nAt the end of turning points 3 and 4, you may remove tokens from friendly operatives still in the killzone and not incapacitated. Score 1VP per token removed, up to 3VP per turning point."
                       },
                       {
                           "id":  "universal-seek-and-destroy-rout",
