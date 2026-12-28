@@ -1,4 +1,4 @@
-// Scoring for Approved Ops 2025: a shared Crit Op, a secret Tac Op and the
+// Scoring for Approved Ops 2025 and 2026: a shared Crit Op, a secret Tac Op and the
 // Kill Op, each worth up to 6 VP, plus a primary op bonus at the end.
 //
 // A side stores:
@@ -37,8 +37,9 @@ export const TABLE_MAX = 14;
 
 // The card stops at 14. Bigger enemy forces (several opposing players) carry
 // the table's own pattern on: grade g needs g fifths of them, rounded.
-export function killThresholds(enemyCount) {
+export function killThresholds(enemyCount, season = 2025) {
   if (!(enemyCount > 0)) return null;
+  if (season === 2026 && enemyCount === 6) return [1, 2, 3, 5, 6];
   if (enemyCount > TABLE_MAX) return [1, 2, 3, 4, 5].map((g) => Math.round((enemyCount * g) / 5));
   return KILL_GRADE_TABLE[Math.max(5, enemyCount)];
 }
@@ -56,7 +57,7 @@ export function enemyStartCount(sides, idx) {
 }
 
 export function killGrade(sides, idx) {
-  const thresholds = killThresholds(enemyStartCount(sides, idx));
+  const thresholds = killThresholds(enemyStartCount(sides, idx), sides[idx].season);
   if (!thresholds) return 0;
   const kills = sideKills(sides[idx]);
   return thresholds.filter((needed) => kills >= needed).length;

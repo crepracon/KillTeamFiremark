@@ -11,9 +11,8 @@ import { get as idbGet, set as idbSet, setMany as idbSetMany } from "idb-keyval"
 import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, describeOnlineError, withTimeout, isOnlineError } from "./firebase.js";
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
-import tacopsData from "./data/tacops.json";
-import critOpsData from "./data/critops.json";
-import archetypesMap from "./data/kt24_archetypes.json";
+import { seasons, critOpById, resolveCritOp } from "./lib/seasons.js";
+import { checkTeamComposition, eligibleArchetypes } from "./lib/composition.js";
 import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
 import ktMeta from "./data/kt24_meta.json";
@@ -21,7 +20,7 @@ import baselineFingerprints from "./data/kt24_rules_baseline.json";
 import { fingerprintTeam, teamContentHash, normalizeText } from "./lib/ruleSignature.js";
 import {
   isCarried, carriedWeapons, weaponKey, findLibraryOperative, compareWithDatacard,
-  weaponOptionViolations, defaultLoadout, countCarriedWeapon, libraryRoster,
+  defaultLoadout, libraryRoster,
 } from "./lib/loadout.js";
 import {
   getTurnOrder, getTurnPos, currentSideIdx, previousSideIdx, moveItem, turnPosAfterReorder, turnOrderWithout,
@@ -139,7 +138,7 @@ const MOD_RX = /([+-]\d+(?:\s*(?:CP|AP|VP|Damage|Wound|Attack|Move|Save|inch)s?)
 const CAPS_RX = /\b[A-Z]{3,}(?:\s+[A-Z]{2,})*\b/g;
 
 const RULE_GLOSSARY = {
-  'heavy':          'Cannot be used if this operative moved this activation, and it cannot move if it used this weapon. Heavy (Dash only) = only a Dash is allowed.',
+  'heavy':          'Moving and using this weapon are mutually exclusive during an activation or counteraction, except for the move shown in brackets. Guard is allowed.',
   'ceaseless':      'Re-roll any of your attack dice results of one result (e.g. all results of 2).',
   'balanced':       'Re-roll one of your attack dice.',
   'rending':        'If you retain any critical successes, you can retain one of your normal successes as a critical success instead.',
@@ -149,28 +148,29 @@ const RULE_GLOSSARY = {
   'fusillade':      'This operative performs 2 attack sequences instead of 1 when using this weapon.',
   'indirect':       'Can target operatives not in line of sight, provided they are within range.',
   'limited':        'After using this weapon the stated number of times, the operative no longer has it.',
-  'relentless':     'For each normal success you retain, your opponent must discard one of their retained normal saves.',
+  'relentless':     'Re-roll any of your attack dice.',
   'psychic':        'Can only be used by a PSYKER operative.',
-  'seek':           'When selecting a valid target, operatives with a Conceal order cannot use terrain for cover.',
+  'seek light':     'Ignore Light terrain for targeting concealed operatives. Cover saves still apply.',
+  'seek':           'Ignore terrain cover for targeting concealed operatives. Cover saves still apply.',
   'reroll':         'Re-roll any or all dice in the attack sequence.',
   'explosive':      'After the attack sequence, each operative within 2" of the target suffers 1 hit (no critical hits).',
   'no cover':       'Cover has no effect against this weapon.',
-  'piercing':       'For each X Piercing, your opponent must discard X of their retained normal saves.',
-  'piercing crits': 'For each critical success you retain, your opponent must discard X of their retained saves.',
+  'piercing crits': 'If you retain one or more critical successes, the defender rolls X fewer defence dice in total.',
+  'piercing':       'The defender rolls X fewer defence dice.',
   'lethal':         'Your successes equal to or greater than X are critical successes, e.g. Lethal 5+.',
-  'blast':          'Every operative within X" of the primary target is also a secondary target (roll separately). Secondary targets are in cover/obscured if the primary was.',
-  'torrent':        'Select a primary target, then select any number of other valid targets within X" of it as secondary targets. Roll each sequence separately.',
+  'blast':          'After the primary shot, roll separately for each other operative visible to the primary target within X″ of it. Include friendlies and concealed operatives. Apply the primary target’s cover and obscured status.',
+  'torrent':        'Choose additional valid targets within X″ of the primary target and outside friendly control range. Resolve each shot separately in any order.',
   'devastating':    'Each retained critical success immediately inflicts X damage on the target. If it starts with a distance (e.g. 1" Devastating X), inflict X damage on that operative and each other operative visible and within that distance.',
   'sustained':      'Each critical success scores X additional normal hits.',
   'grav':           'If the attack roll equals or exceeds the target\'s Save, discard all of their retained saves.',
   'saturate':       'The defender cannot retain cover saves.',
   'hot':            'After use, roll one D6: if the result is less than the weapon\'s Hit stat, inflict damage on this operative equal to the result × 2.',
   'shock':          'The first time you strike with a critical success in each sequence, also discard one of your opponent\'s unresolved normal successes (or a critical success if there are none).',
-  'severe':         'If you don\'t retain any critical successes, you can change one of your normal successes to a critical success.',
+  'severe':         'With no critical successes, upgrade one normal success to critical. This triggers Devastating and Piercing Crits, but neither Punishing nor Rending.',
   'punishing':      'If you retain any critical successes, you can retain one of your fails as a normal success instead of discarding it.',
   'accurate':       'You can retain up to X attack dice as normal successes without rolling them.',
   'range':          'Only operatives within X" of the active operative can be valid targets.',
-  'vantage':        'An operative in a Vantage position gains Accurate based on elevation. Vantage 1 (2"+ high): gains Accurate 1. Vantage 2 (4"+ high): gains Accurate 2. Accurate X = retain up to X attack dice as normal successes without rolling.',
+  'vantage':        'Against an Engage order, shooting from at least 2″ higher grants Accurate 1, or Accurate 2 at 4″. From 2″ above, Light cover alone cannot hide a visible concealed target, but it can retain two normal saves or one critical save. When shooting up, a rampart above the targeting line within the target’s control range intervenes. A qualifying Heavy rampart gives Heavy cover.',
 };
 
 const WR_ABBREV = {
@@ -220,109 +220,6 @@ function injuredHit(skill) {
   const n = parseInt(skill, 10);
   if (isNaN(n)) return skill;
   return (n + 1) + "+";
-}
-
-function checkTeamComposition(team) {
-  const checkFixed = ["ORK-NOB", "IMP-LOTD"].includes(team.killteamId);
-  const rules = compositionRules[checkFixed ? libraryTeamByKtId(team.killteamId)?.name : team.name];
-  if (!rules) return [];
-  const ops = team.operatives;
-  if (!ops || ops.length === 0) return [];
-
-  const violations = [];
-  const prefix = team.name.toLowerCase() + " ";
-
-  // Use libraryName (canonical type) if present, falling back to display name.
-  // This lets users rename operatives freely without breaking composition checks.
-  const typeName = (op) => op.libraryName || op.name;
-
-  const norm = (name) => {
-    const n = (name || "").toLowerCase().trim();
-    return n.startsWith(prefix) ? n.slice(prefix.length) : n;
-  };
-
-  const teamWords = team.name.toLowerCase().split(/\s+/);
-  const distPart = (name) => {
-    const words = (name || "").toLowerCase().trim().split(/\s+/);
-    let i = 0;
-    while (i < words.length && teamWords.includes(words[i])) i++;
-    return words.slice(i).join(" ");
-  };
-  const suffixMatch = (a, b) => a === b || a.endsWith(" " + b) || b.endsWith(" " + a);
-
-  // 1. Size
-  if (ops.length !== rules.size) {
-    violations.push(`${ops.length} operatives (needs ${rules.size})`);
-  }
-
-  // 2. Leader
-  const leaderRuleNames = rules.leader?.options
-    ? rules.leader.options.map(o => o.name)
-    : rules.leader?.name ? [rules.leader.name] : [];
-  if (leaderRuleNames.length > 0) {
-    const hasLeader = ops.some(o => {
-      const opDist = distPart(typeName(o));
-      return leaderRuleNames.some(l => suffixMatch(opDist, distPart(l)));
-    });
-    if (!hasLeader) {
-      const lName = rules.leader?.name || rules.leader?.options?.map(o => o.name).join(" / ");
-      violations.push(`Missing leader: ${lName}`);
-    }
-  }
-
-  // Count operative type bases (strip variant suffix like "(flamer)")
-  const nameCounts = {};
-  for (const op of ops) {
-    const base = norm(typeName(op)).replace(/\s*\(.*?\)\s*$/, "").trim();
-    nameCounts[base] = (nameCounts[base] || 0) + 1;
-  }
-
-  if (checkFixed) {
-    if (nameCounts[norm(rules.leader.name)] > 1) violations.push("Only one leader allowed");
-    for (const op of rules.fixedOperatives || []) {
-      if (nameCounts[norm(op.name)] !== op.count) violations.push(`Needs exactly ${op.count} ${op.name}`);
-    }
-    const selected = rules.operatives.reduce((n, op) => n + (nameCounts[norm(op.name)] || 0), 0);
-    if (selected !== rules.selectionCount) violations.push(`Choose ${rules.selectionCount} operatives from the selection list`);
-  }
-
-  // 3. Unique violations
-  for (const rOp of rules.operatives || []) {
-    if (!rOp.unique) continue;
-    const base = norm(rOp.name).replace(/\s*\(.*?\)\s*$/, "").trim();
-    if ((nameCounts[base] || 0) > 1) {
-      violations.push(`Multiple ${rOp.name} (only 1 allowed)`);
-    }
-  }
-
-  // 4. Group limits
-  for (const gl of rules.groupLimits || []) {
-    const groupOps = (rules.operatives || []).filter(o =>
-      gl.tag === "starred" ? o.starred : o.groupTag === gl.tag
-    );
-    let count = 0;
-    for (const rOp of groupOps) {
-      const base = norm(rOp.name).replace(/\s*\(.*?\)\s*$/, "").trim();
-      count += nameCounts[base] || 0;
-    }
-    if (count > gl.max) {
-      violations.push(`${count} starred operatives (max ${gl.max})`);
-    }
-  }
-
-  // 5. Weapon limits
-  for (const wl of rules.weaponLimits || []) {
-    const key = wl.weapon.toLowerCase().split("(")[0].split(",")[0].trim();
-    const count = countCarriedWeapon(ops, key);
-    if (count > wl.max) {
-      violations.push(`${count}× ${wl.weapon} (max ${wl.max})`);
-    }
-  }
-
-  // 6. Each operative with weapon options must carry exactly one of them
-  violations.push(...weaponOptionViolations(rules, team, libraryTeams.find((l) => l.name === team.name)));
-
-  return violations;
 }
 
 function shl(text) {
@@ -1104,6 +1001,7 @@ function renderTacOpDesc(text) {
 }
 
 function resolveKtId(name, killteamId) {
+  if (killteamId && libraryTeamByKtId(killteamId)) return killteamId;
   if (KT_ID_MAP[name]) return KT_ID_MAP[name];
   const fuzzy = Object.keys(KT_ID_MAP).find(k => name.includes(k));
   if (fuzzy) return KT_ID_MAP[fuzzy];
@@ -1113,7 +1011,7 @@ function resolveKtId(name, killteamId) {
 
 function getRulesPdfUrl(team) {
   if (team.rulesPdf) return team.rulesPdf;
-  const id = resolveKtId(team.name, team.killteamId);
+  const id = resolveKtId(team.name, team.killteamId || team.source?.killteamId);
   if (!id) return null;
   const lib = libraryTeams.find((l) => l.id === id);
   return lib?.rulesPdf || null;
@@ -1122,6 +1020,11 @@ function getRulesPdfUrl(team) {
 function TeamRulesLink({ team, iconOnly = false, block = false }) {
   const [open, setOpen] = useState(false);
   const url = getRulesPdfUrl(team);
+  if (!url && (team.killteamId || team.source?.killteamId || KT_ID_MAP[team.name]) === "IMP-SFV") {
+    return <a className={block ? "res-block rules-inline-btn view-ok" : "btn btn-ghost"}
+      href="https://ktdash.app/killteams/IMP-SFV" target="_blank" rel="noreferrer"
+      aria-label="Strike Force Variel rules on KTDash">KTDash ↗</a>;
+  }
   if (!url) return null;
   const fullUrl = withBase(url);
   const filename = `${(team.name || "Team").replace(/[\\/:*?"<>|]/g, "").trim()} Rules.pdf`;
@@ -1272,7 +1175,8 @@ function JointOpsView() {
         <div className="eyebrow">Co-op / Solo</div>
         <h2 style={{ fontFamily: "var(--display)", fontWeight: 700, fontSize: 28, letterSpacing: ".5px" }}>Joint Ops</h2>
         <p className="jo-attribution">{m._meta.attribution} <a href={m._meta.source} target="_blank" rel="noopener noreferrer" style={{ color: "var(--teal)" }}>Source ↗</a></p>
-        <p className="jo-cache-date">Cached {m._meta.fetchedDate}</p>
+        <p className="jo-cache-date">Core missions checked {m._meta.reviewedDate} · original data {m._meta.fetchedDate}</p>
+        <p className="ops-note">Breach, Sabotage and Escape use their own victory conditions. Ignore Approved Ops scores for these missions. <a href="https://www.warhammer-community.com/en-gb/downloads/kill-team/" target="_blank" rel="noreferrer">Other GW mission packs and updates</a></p>
       </div>
 
       <div className="rules-accordion">
@@ -1386,9 +1290,22 @@ function JointOpsView() {
   );
 }
 
+function SeasonSelect({ season, onChange }) {
+  return (
+    <div className="seg" role="group" aria-label="Approved Ops season">
+      {[2025, 2026].map(year => (
+        <button key={year} type="button" aria-pressed={season === year}
+          className={"seg-btn" + (year === season ? " on" : "")}
+          onClick={() => { if (year !== season) onChange(year); }}>Approved Ops {year}</button>
+      ))}
+    </div>
+  );
+}
+
 function TacOpsViewer({ team }) {
+  const [season, setSeason] = useState(2026);
   const [openId, setOpenId] = useState(null);
-  const ktId = resolveKtId(team.name, team.killteamId);
+  const ktId = resolveKtId(team.name, team.killteamId || team.source?.killteamId);
 
   if (!ktId) {
     return (
@@ -1398,8 +1315,8 @@ function TacOpsViewer({ team }) {
     );
   }
 
-  const archetypes = archetypesMap[ktId] || [];
-  const universalOps = tacopsData.universal.filter(op => archetypes.includes(op.archetype));
+  const archetypes = eligibleArchetypes(ktId, team.operatives);
+  const universalOps = seasons[season].tac.filter(op => archetypes.includes(op.archetype));
   const toggle = (id) => setOpenId(prev => prev === id ? null : id);
 
   if (archetypes.length === 0 || universalOps.length === 0) {
@@ -1420,6 +1337,8 @@ function TacOpsViewer({ team }) {
 
   return (
     <div className="stack">
+      <SeasonSelect season={season} onChange={year => { setSeason(year); setOpenId(null); }} />
+      <p className="ops-credit"><a href={seasons[season].url} target="_blank" rel="noreferrer">Full {season} rules on Wahapedia</a></p>
       {archetypes.map(arch => {
         const ops = universalOps.filter(op => op.archetype === arch);
         return ops.length === 0 ? null : (
@@ -1606,6 +1525,12 @@ function OperativeEditor({ team, op, onSave, onClose }) {
           </div>
         );
       })}
+      {ktId === "AEL-BOK" && libOp?.name === "Dire Avenger Exarch" && (
+        <label className="weap-card-group">
+          <input type="checkbox" checked={!!d.shimmershield} onChange={e => set({ shimmershield: e.target.checked })} />
+          Shimmershield · use with Diresword or Power Weapon instead of the pistol
+        </label>
+      )}
       {missingGroups.map((g) => (
         <div key={g.key} className="weap-card-group">
           <WeaponTick on={false} name={g.profiles[0].name} onClick={() => setGroupCarried(g.key, true)} />
@@ -1644,6 +1569,7 @@ function OperativeEditor({ team, op, onSave, onClose }) {
 }
 
 function PloyEditor({ team, set }) {
+  const ratlings = resolveKtId(team.name, team.killteamId || team.source?.killteamId) === "IMP-RAT";
   return (
     <div className="stack">
       {team.ploys.map((p, i) => (
@@ -1658,6 +1584,9 @@ function PloyEditor({ team, set }) {
             </select>
             <button className="icon-btn danger" onClick={() => set({ ploys: team.ploys.filter((_, j) => j !== i) })}><Trash2 size={15} /></button>
           </div>
+          {ratlings && <label><input type="checkbox" checked={!!p.ratlingFree}
+            onChange={e => set({ ploys: team.ploys.map((x,j) => i === j ? { ...x, ratlingFree: e.target.checked } : x) })} />
+            0 CP for this battle · replaces one Ogryn or Bullgryn slot</label>}
           {p.text && <div className="desc-display">{highlightMods(p.text)}</div>}
         </div>
       ))}
@@ -1700,7 +1629,7 @@ const ACTIONS = [
   { name: "FALL BACK", ap: 2, plus: "Move up to move distance. Must start within and finish outside of Control range 1\".", no: "Repos, Charge or finish in Controlled Range" },
   { name: "DASH", ap: 1, plus: "Move up to move distance (max 3\").", no: "Charge, Controlled by, through Control Range" },
   { name: "SHOOT", ap: 1, plus: "+2 normal DF dice, can discard 1 Crit.", no: "In Conceal, Controlled by, target is Controlled" },
-  { name: "FIGHT", ap: 1, plus: "+Only Crit die parry Crit. Target is outside of Control range (1\"). Door: no touch of doorway, target is outside 2\".", no: null },
+  { name: "FIGHT", ap: 1, plus: "Fight an enemy within control range. Only a critical success can block a critical success. See terrain rules for special fights.", no: null },
   { name: "PICK UP MARKER", ap: 1, plus: "Remove controlled marker to carry it.", no: "Controlled by, already Carrying" },
   { name: "PLACE MARKER", ap: 1, plus: "Place carrying marker in control range (OAP if incap.).", no: "Pick Up in this activation" },
   { name: "COUNTERACT", ap: null, plus: "Only if no ready operatives. Perform any 1AP action. Move limit 2\".", no: "Conceal Order" },
@@ -1736,10 +1665,10 @@ const TERRAIN_RULES = [
   { name: "Heavy", desc: "Cover and obscure (only one by 1 terrain)." },
   { name: "Light", desc: "Cover only." },
   { name: "Accessible", desc: "1\" for moving through." },
-  { name: "Vantage", desc: "2\" lower Engaged: Accurate 1. 4\" lower Engaged: Accurate 2. 2\" lower Concealed & in Light Cover: ignore Cover but retain 1 Crit Sv or 2 Sv. Shot from below: cover is Light or Heavy depending on the parapet terrain in front of the vantage operative, not always Light." },
+  { name: "Vantage", desc: RULE_GLOSSARY.vantage },
   { name: "Climb", desc: "Within 1\" of climbable terrain. Vertical distance min 2\", can't stop midway or dash. Ladders can't boost you beyond their span to reach a higher ledge in a single Reposition." },
   { name: "Drop", desc: "Move complete from terrain, move vertical distance down (first 2\" for free)." },
-  { name: "Jump", desc: "Move up to 4\" horizontally and straight, can jump on terrain 1\" higher." },
+  { name: "Jump", desc: "Jump from Vantage more than 2″ above the floor. Climb any rampart first. Move straight up to 4″ horizontally from the edge, then drop or climb." },
 ];
 
 const TP_PHASES = [
@@ -1808,7 +1737,7 @@ function RulesView() {
               ["6. Select Tac Op", ["Secretly select Tac Op from KT archetype"]],
               ["7. Set up operatives (start who has ini)", ["Item by item set equip", "Group by group set up 1/3 of team (round up)", "All in Conceal order"]],
               ["8. Begin battle and play Turning Point 1", ["Secretly select Prim Op as Strategic Gambit in TP1"]],
-              ["9. End battle and Determine victor", ["Player with most victory points wins"]],
+              ["9. End of battle", ["Play four turning points even if one side is wiped out. Each op caps at 6 VP. Add half your Primary Op score, rounding up. Highest total wins, equal scores draw."]],
             ].map(([title, pts]) => (
               <div key={title} className="rules-step">
                 <div className="rules-step-title">{title}</div>
@@ -1827,7 +1756,7 @@ function RulesView() {
               </div>
             ))}
           </div>
-          <div className="rules-note" style={{ marginTop: 6 }}>* Skip phases for Turning Point 1</div>
+          <div className="rules-note" style={{ marginTop: 6 }}>Both players gain 1 CP in TP1. From TP2 the player without initiative gains 2 CP instead.</div>
         </AccordionItem>
 
         <AccordionItem title="Orders & Reference" isOpen={io("orders")} onToggle={() => toggle("orders")}>
@@ -1888,6 +1817,19 @@ function RulesView() {
           <div style={{ padding: "4px 0 8px" }}>
             <img src={withBase("/Rules_Targeting.png")} alt="Targeting rules" style={{ width: "100%", borderRadius: 3, display: "block" }} />
           </div>
+        </AccordionItem>
+
+        <AccordionItem title="Armageddon terrain" isOpen={io("armageddon")} onToggle={() => toggle("armageddon")}>
+          {[
+            ["Ruins", "Heavy. Sealed window and fan gaps block sight. The large ruin’s upper floor is Ceiling and Vantage, level with bunker roofs for targeting. Its door is Accessible and ignored for control-range visibility. For the barred window above the fan, one end of the sight line must be within 1″ horizontally."],
+            ["Wrecks and debris", "Heavy wrecks are Heavy. Light wrecks and debris are Light. Fan and barricade gaps in debris block sight."],
+            ["Bunker setup", "Heavy walls, Vantage roof. Keep equipment and deployment markers over 2″ from entrances and window alcoves. Maximum base size inside is 50 mm round or 60 × 35 mm oval."],
+            ["Garrison", "Finish a Dash, Reposition or Fall Back at the inner rampart or with the entrance in control range. Take an empty window. Up to four friendlies can garrison an unopposed bunker. A move can switch windows or exit via the rampart or entrance. No entering and leaving during one activation or counteraction."],
+            ["Windows", "See to or from an assigned window, never through the bunker. Measure to the alcove if closer. Roof and occupants cannot see or engage each other. Upgrade an available cover save to critical or retain another normal save, without stacking Vantage. Retaliate first through wholly intervening Heavy terrain."],
+            ["Searchlight", "Touch the rampart inside to use the light for visibility both ways. Neither side benefits from obscuring against the other. Larger bases can qualify by touching both low sections if the light is free."],
+            ["Bunker Fight · 1 AP", "Outside enemy control range, fight from the floor with the entrance in control range against an occupant, or from inside against a floor target within 2″ of the entrance. Treat the pair as in control range for this fight."],
+          ].map(([name, text]) => <div className="rules-block" key={name}><b>{name}</b><p>{text}</p></div>)}
+          <a href="https://www.warhammer-community.com/en-gb/downloads/kill-team/" target="_blank" rel="noreferrer">GW downloads · see Killzone Armageddon for diagrams and placement exceptions</a>
         </AccordionItem>
 
         <AccordionItem title="Weapon Rules" isOpen={io("special")} onToggle={() => toggle("special")}>
@@ -1969,7 +1911,7 @@ function RulesView() {
                 <div className="rules-step-pt">- Auto-retain 1 Crit Save</div>
                 <div className="rules-step-pt">- Or 2 Normal Saves</div>
                 <div className="rules-sub" style={{ fontSize: 15, marginTop: 6, marginBottom: 2 }}>Shot from below:</div>
-                <div className="rules-step-pt">- Cover is Light or Heavy depending on the parapet terrain and target line (not fixed)</div>
+                <div className="rules-step-pt">- A rampart above the targeting line counts as intervening if within the target’s control range. A Heavy rampart can therefore give Heavy cover.</div>
               </div>
             </div>
           </div>
@@ -2005,7 +1947,7 @@ function TeamRulesList() {
                   <span className="lib-faction-tag">{t.faction}</span>
                 </div>
               </div>
-              {getRulesPdfUrl(t)
+              {getRulesPdfUrl(t) || t.id === "IMP-SFV"
                 ? <TeamRulesLink team={t} iconOnly />
                 : <span className="rules-muted" style={{ padding: "0 12px", fontSize: 13 }}>No PDF</span>}
             </div>
@@ -2031,7 +1973,7 @@ function CompRules({ teamName }) {
 
   return (
     <div className="lib-detail-section">
-      <div className="lib-detail-head">Composition · {rules.size} operatives</div>
+      <div className="lib-detail-head">Composition · {teamName === "Ratlings" ? "8–11" : rules.size} operatives</div>
 
       <div className="comp-block">
         <div className="comp-row comp-leader-row">
@@ -2055,7 +1997,7 @@ function CompRules({ teamName }) {
 
         {rules.operatives?.length > 0 && (
           <div className="comp-pool-block">
-            <div className="comp-pool-head">Select {rules.selectionCount} from pool:</div>
+            <div className="comp-pool-head">{teamName === "Ratlings" ? "Fill 10 slots, including any free ploys" : "Select " + rules.selectionCount + " from pool"}</div>
             {rules.operatives.map((o, i) => (
               <div key={i} className="comp-op-entry">
                 <span className={`comp-op-unique ${o.unique ? "unique" : "repeat"}`}>
@@ -2322,7 +2264,7 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
     setStarting(true);
     setStartError("");
     try {
-      const critOp = resolveCritOp(game.critOp || "random");
+      const critOp = resolveCritOp(game.critOp || "random", game.season);
       await withTimeout(fbUpdate(fbRef(db, `games/${gameId}`), { status: "active", critOp }));
       await withTimeout(fbPush(fbRef(db, `games/${gameId}/log`), {
         id: uid(), tp: 1, phase: "initiative", text: `Battle begins — Initiative Phase. Crit Op: ${critOpById(critOp)?.name}.`, ts: Date.now(),
@@ -2391,10 +2333,11 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
         <div className="turn-order-section">
           <div className="turn-order-head"><Target size={13} /> Crit Op</div>
           {isHost
-            ? <CritOpSelect value={game.critOp || "random"} onChange={(v) => fbUpdate(fbRef(db, `games/${gameId}`), { critOp: v })} />
+            ? <CritOpSelect season={game.season} value={game.critOp || "random"} onChange={(v) => fbUpdate(fbRef(db, `games/${gameId}`), { critOp: v })} />
             : <p className="lobby-tacops-note">{game.critOp && game.critOp !== "random" ? critOpById(game.critOp)?.name : "Random: picked when the battle starts."}</p>}
         </div>
 
+        <p className="lobby-tacops-note">Approved Ops {game.season || 2025} · set by the host during setup</p>
         {mySide && (
           <div className="lobby-tacops-section">
             <div className="lobby-tacops-head">
@@ -2452,15 +2395,17 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
   const flaggedCount = teams.filter((t) => isTeamFlagged(t)).length;
   const illegalTeams = teams.filter((t) => !isTeamFlagged(t) && teamProblems.get(t.id).length > 0);
 
+  const [season, setSeason] = useState(2026);
+  const [standardCP, setStandardCP] = useState(false);
   const buildSide = (p) => {
     const t = teams.find((x) => x.id === p.teamId);
     if (!t) return null;
     return {
       id: p.id, name: p.name, group: p.group,
-      teamId: t.id, teamName: t.name, faction: t.faction, killteamId: KT_ID_MAP[t.name] || t.killteamId || null,
-      cp: t.cpStart, vp: 0, critVp: 0, tacVp: 0, startOps: t.operatives.length, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
+      teamId: t.id, teamName: t.name, faction: t.faction, killteamId: t.killteamId || t.source?.killteamId || KT_ID_MAP[t.name] || null,
+      season, cp: standardCP ? 2 : t.cpStart, vp: 0, critVp: 0, tacVp: 0, startOps: t.operatives.length, normalKills: 0, smallKills: 0, capturePoints: [false, false, false], usedPloys: [], activePloys: [],
       tacOps: [], scoredTacOps: [],
-      ploys: t.ploys, equipment: t.equipment.filter((e) => e.selected),
+      ploys: (t.ploys || []).map(p => p.ratlingFree ? { ...p, cp: 0 } : p), equipment: t.equipment.filter((e) => e.selected),
       ops: t.operatives.map((o) => ({ ...o, weapons: carriedWeapons(o.weapons), cur: o.wounds, activated: false, baseApl: o.apl || 0, apSpent: 0, aplEffects: [] })),
     };
   };
@@ -2476,9 +2421,9 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
 
   const start = () => {
     if (!canStart) return;
-    const critOp = resolveCritOp(critChoice);
+    const critOp = resolveCritOp(critChoice, season);
     setGame({
-      tp: 1, phase: "initiative", critOp,
+      tp: 1, phase: "initiative", critOp, season,
       sides: players.map(buildSide).filter(Boolean),
       turnOrder, turnPos: 0,
       log: [{ id: uid(), tp: 1, phase: "initiative", text: `Battle begins — Initiative Phase. Crit Op: ${critOpById(critOp)?.name}.`, ts: Date.now() }],
@@ -2502,7 +2447,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
         status: "lobby",
         sides: sides.reduce((acc, s, i) => ({ ...acc, [i]: s }), {}),
         turnOrder: sides.map((_, i) => i), turnPos: 0,
-        critOp: critChoice,
+        critOp: critChoice, season,
         log: {},
       }));
       await withTimeout(fbPush(fbRef(db, `games/${code}/log`), {
@@ -2650,7 +2595,10 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
 
         <div className="turn-order-section">
           <div className="turn-order-head"><Target size={13} /> Crit Op</div>
-          <CritOpSelect value={critChoice} onChange={setCritChoice} />
+          <SeasonSelect season={season} onChange={year => { setSeason(year); setCritChoice("random"); }} />
+          <CritOpSelect season={season} value={critChoice} onChange={setCritChoice} />
+          <label className="ops-note"><input type="checkbox" checked={standardCP} onChange={e => setStandardCP(e.target.checked)} /> Start everyone at 2 CP (Approved Ops) instead of saved CP</label>
+          <p className="ops-note">Track CP gains manually. Use the Ops panel for mission scoring.</p>
           {mode === "online" && <p className="lobby-tacops-note">You can still change it in the lobby.</p>}
         </div>
 
@@ -3197,16 +3145,12 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
   );
 }
 
-const critOpById = (id) => critOpsData.ops.find((o) => o.id === id) || null;
-// "random" is turned into a real crit op when the battle starts.
-const resolveCritOp = (id) => (id === "random" ? critOpsData.ops[Math.floor(Math.random() * critOpsData.ops.length)].id : id || null);
-
-function CritOpSelect({ value, onChange }) {
+function CritOpSelect({ value, onChange, season = 2025 }) {
   return (
     <select className="crit-select" value={value || ""} onChange={(e) => onChange(e.target.value)} aria-label="Crit Op">
       {!value && <option value="">— pick the Crit Op —</option>}
       <option value="random">Random</option>
-      {critOpsData.ops.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      {seasons[season].ops.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
     </select>
   );
 }
@@ -3232,11 +3176,13 @@ function OpsPanel({ side, sideIdx, sides, critOp, tp, ended, local, owner, canPi
   const [changingCrit, setChangingCrit] = useState(false);
   const secrets = owner && (!local || peek);
   const crit = critOpById(critOp);
+  const season = side.season || 2025;
+  const critOpsData = seasons[season];
   const score = scoreFor(sides, sideIdx, ended);
   const revealed = tacRevealed(side);
   const tacOps = side.tacOps || [];
   const enemies = enemyStartCount(sides, sideIdx);
-  const thresholds = killThresholds(enemies) || [];
+  const thresholds = killThresholds(enemies, season) || [];
   const grade = killGrade(sides, sideIdx);
   const primary = side.primaryOp || null;
   const canChoose = owner && !ended && (tp <= 1 || !primary);
@@ -3269,6 +3215,7 @@ function OpsPanel({ side, sideIdx, sides, critOp, tp, ended, local, owner, canPi
 
   return (
     <div className="ops-panel">
+      <div className="eyebrow">Approved Ops {season}</div>
       <section className="ops-section">
         <div className="ops-title">Crit Op{crit ? `: ${crit.name}` : ""}</div>
         {crit ? (
@@ -3280,7 +3227,7 @@ function OpsPanel({ side, sideIdx, sides, critOp, tp, ended, local, owner, canPi
           <p className="ops-note">{canPickCrit ? "No Crit Op chosen yet." : "Waiting for the host to choose the Crit Op."}</p>
         )}
         {canPickCrit && (!crit || changingCrit
-          ? <CritOpSelect value="" onChange={(v) => { onCritOp(resolveCritOp(v)); setChangingCrit(false); }} />
+          ? <CritOpSelect season={season} value="" onChange={(v) => { onCritOp(resolveCritOp(v, season)); setChangingCrit(false); }} />
           : <button className="link-btn" onClick={() => setChangingCrit(true)}>Change Crit Op</button>)}
         <VpRow label="Crit Op VP" value={score.crit} onChange={setCrit} />
         <p className="ops-note">Capture-point VP are added here automatically when the Firefight phase ends.</p>
@@ -3308,6 +3255,7 @@ function OpsPanel({ side, sideIdx, sides, critOp, tp, ended, local, owner, canPi
           <button className="btn btn-ghost ops-reveal" onClick={reveal}><Eye size={14} /> Reveal Tac Op</button>
         )}
         <VpRow label="Tac Op VP" value={score.tac} onChange={setTac} />
+        {season === 2026 && <p className="ops-note">Record points earned on your card. Firemark tracks the 6 VP limit. Check action conditions and per-turn limits before adding VP.</p>}
       </section>
 
       <section className="ops-section">
@@ -3318,7 +3266,7 @@ function OpsPanel({ side, sideIdx, sides, critOp, tp, ended, local, owner, canPi
             <span key={i} className={"grade-cell" + (grade > i ? " on" : "")}><b>{i + 1}</b><small>{needed} kill{needed === 1 ? "" : "s"}</small></span>
           ))}
         </div>
-        <p className="ops-note">1 VP per grade, plus 1 VP at the end for the highest grade.</p>
+        <p className="ops-note">1 VP per grade. Only a sole leader earns the extra VP at battle end. {enemies > 14 || enemies < 5 || sides.length > 2 ? "House scoring outside the two-player table." : ""}</p>
       </section>
 
       <section className="ops-section">
@@ -3352,6 +3300,7 @@ function FinalScores({ sides }) {
   return (
     <div className="final-scores">
       <div className="ops-title">Final scores</div>
+      {rows.length === 2 && <p className="ops-note">{rows[0].score.total === rows[1].score.total ? "Draw" : rows[0].s.name + " wins"}</p>}
       {rows.map(({ s, score }) => (
         <div key={s.id} className="final-row" style={{ borderLeftColor: groupColor(s) }}>
           <span className="final-name">{s.name}</span>
@@ -3368,8 +3317,8 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp }) {
   const [openDesc, setOpenDesc] = useState(null);
   const ktId = resolveKtId(side.teamName || '', side.killteamId);
   const selected = side.tacOps || [];
-  const archetypes = archetypesMap[ktId] || [];
-  const universalOps = tacopsData.universal.filter(op => archetypes.includes(op.archetype));
+  const archetypes = eligibleArchetypes(ktId, side.ops);
+  const universalOps = seasons[side.season || 2025].tac.filter(op => archetypes.includes(op.archetype));
   const selectedIds = new Set(selected.map(o => o.id));
   const availOps = universalOps.filter(op => !selectedIds.has(op.id));
   const canAdd = selected.length < 1;
@@ -3535,7 +3484,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
         </div>
 
         <div className="res-block capture-block amber">
-          <div className="res-lbl"><Crosshair size={18} /> Capture Points</div>
+          <div className="res-lbl"><Crosshair size={18} /> {side.season === 2026 ? "Crit VP to add at turn end" : "Capture Points"}</div>
           <div className="capture-pips">
             {[1, 2, 3].map((n, i) => (
               <button
@@ -4000,7 +3949,7 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
     (status === "unalived" ? " unalived" : "");
 
   const abilities = (op.abilities && op.abilities.length > 0)
-    ? op.abilities
+    ? op.abilities.filter(a => a.name !== "Shimmershield" || op.shimmershield)
     : op.notes
       ? op.notes.split(/\n\n+/).map(s => s.trim()).filter(Boolean).map(para => {
           const m = para.match(/^(\[\d+AP\]|\[Free\])\s+([^:]+):([\s\S]*)$/i);
@@ -4348,17 +4297,17 @@ function patchOpWeapons(op, libOp) {
 }
 
 function fixCopyNames(operatives) {
-  const seen = {};
-  return operatives.map((op) => {
-    const base = op.name.replace(/\s*\(copy\)\s*/gi, "").replace(/\s+\d+$/, "").trim() || "Operative";
-    seen[base] = (seen[base] || 0) + 1;
-    const n = seen[base];
-    return { ...op, name: n === 1 ? base : `${base} ${n}` };
-  });
+  const original = operatives.slice(0, -1);
+  const copy = operatives.at(-1);
+  const names = new Set(original.map(o => o.name));
+  const base = copy.name.replace(/\s+\d+$/, "").trim() || "Operative";
+  let n = 2;
+  while (names.has(`${base} ${n}`)) n++;
+  return [...original, { ...copy, name: `${base} ${n}` }];
 }
 
 function migrateGameWeaponFields(g) {
-  if (!g || !g.sides) return g;
+  if (!g || !g.sides || g.season) return g;
   return {
     ...g,
     sides: g.sides.map((side) => {
@@ -4373,7 +4322,7 @@ function migrateGameWeaponFields(g) {
         tacOps: [],
         scoredTacOps: [],
         ...patched,
-        killteamId: KT_ID_MAP[patched.teamName] || patched.killteamId || null,
+        killteamId: patched.killteamId || KT_ID_MAP[patched.teamName] || null,
       };
     }),
   };

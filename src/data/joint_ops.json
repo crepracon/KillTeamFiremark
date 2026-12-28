@@ -3,12 +3,13 @@
     "source": "https://wahapedia.ru/kill-team3/the-rules/the-missions/",
     "section": "Joint Ops Mission Pack",
     "fetchedDate": "2026-06-21",
+    "reviewedDate": "2026-12-28",
     "attribution": "Rules content via Wahapedia. Warhammer 40,000: Kill Team © Games Workshop."
   },
   "coreRules": [
     {
       "title": "Kill Team Selection",
-      "text": "Players use one kill team. Solo players select normally; cooperative players either split one team or take half of separate teams (rounding up). Rules with specific keywords apply only to matching operatives."
+      "text": "Solo players select normally. In co-op, split a team or take half of separate teams (round up). Share one pool of CP and equipment picks. Apply keyword rules only to matching operatives."
     },
     {
       "title": "NPOs",
@@ -28,7 +29,7 @@
     },
     {
       "title": "Gambit Step",
-      "text": "NPOs always pass during the Gambit step."
+      "text": "Normally NPOs pass. Check Sabotage and Escape for reinforcement gambits."
     }
   ],
   "npoBehaviours": [
@@ -99,7 +100,7 @@
       "w": 7,
       "weapons": [
         { "name": "Firearm", "atk": 4, "hit": "4+", "dmg": "2/3", "rules": [] },
-        { "name": "Special Weapon", "atk": 4, "hit": "4+", "dmg": "4/5", "rules": ["Piercing 1"], "note": "Only 1 in 3 Troopers may carry a special weapon" },
+        { "name": "Special Weapon", "atk": 4, "hit": "4+", "dmg": "4/5", "rules": ["Piercing 1"], "note": "One special weapon per three Trooper Marksmen" },
         { "name": "Knife", "atk": 3, "hit": "4+", "dmg": "2/3", "rules": [] }
       ],
       "abilities": []
