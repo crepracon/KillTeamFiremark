@@ -1,0 +1,51 @@
+{
+  "credit": "Short summaries of the Approved Ops 2025 Crit Ops (Games Workshop), based on Wahapedia. Check the card for exact wording.",
+  "url": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/",
+  "ops": [
+    {
+      "id": "secure",
+      "name": "Secure",
+      "summary": "**Secure action (1AP):** a marker the operative controls becomes secured by your team until the enemy secures it. Not in turning point 1, or while within an enemy's control range.\n\n**Victory points:**\n\n- At the end of each turning point after the first: 1VP if you have at least one secured marker.\n- At the end of each turning point after the first: 1VP if you have secured more markers than your opponent."
+    },
+    {
+      "id": "loot",
+      "name": "Loot",
+      "summary": "**Loot action (1AP):** loot a marker the operative controls. Not in turning point 1, or while within an enemy's control range. Each marker can only be looted once per turning point.\n\n**Victory points:**\n\n- 1VP each time you perform Loot, to a maximum of 2VP per turning point."
+    },
+    {
+      "id": "transmission",
+      "name": "Transmission",
+      "summary": "**Initiate Transmission action (1AP):** a marker the operative controls is transmitting until the next turning point starts. Not in turning point 1, or while within an enemy's control range.\n\n**Victory points:**\n\n- At the end of each turning point after the first: 1VP if you control at least one transmitting marker.\n- At the end of each turning point after the first: 1VP if you control more transmitting markers than your opponent."
+    },
+    {
+      "id": "orb",
+      "name": "Orb",
+      "summary": "**Setup:** the Orb token starts on the centre marker.\n\n**Move Orb action (1AP):** if the operative controls the marker holding the Orb, move it from the centre to either player's marker, or from a player's marker back to the centre. Not in turning point 1, or while within an enemy's control range.\n\n**Victory points:**\n\n- At the end of each turning point after the first: 1VP for each marker you control that doesn't hold the Orb."
+    },
+    {
+      "id": "stake-claim",
+      "name": "Stake Claim",
+      "summary": "**Each turning point after the first:** at the start of the Gambit step, starting with the player who has initiative, each player picks one marker and one claim: either \"I will control it at the end of this turning point\" or \"the enemy won't contest it\". Each player can only pick each marker once per battle.\n\n**Victory points:**\n\n- At the end of each turning point after the first: 1VP if you control more markers than your opponent.\n- At the end of each turning point after the first: 1VP if your claim came true."
+    },
+    {
+      "id": "energy-cells",
+      "name": "Energy Cells",
+      "summary": "**Picking up markers:** Pick Up Marker can be used on any marker. It costs 2 extra AP in turning point 2 and 1 extra AP in turning point 3 (it can't be free or discounted then), and the normal cost in turning point 4.\n\nAn operative carrying a marker can't be removed and set up again more than 6\" away.\n\n**Victory points:**\n\n- At the end of each turning point after the first: 1VP if you control more markers than your opponent.\n- At the end of the battle: 1VP for each marker your operatives are carrying."
+    },
+    {
+      "id": "download",
+      "name": "Download",
+      "summary": "**Download action (1AP):** download the centre marker or an opponent's marker that the operative controls. Not in turning points 1 or 2, or while within an enemy's control range. Each marker can only be downloaded once per battle.\n\n**Victory points:**\n\n- At the end of each turning point after the first: 1VP if you control more markers than your opponent, not counting downloaded markers.\n- 1VP for each Download performed in turning point 3.\n- 2VP for each Download performed in turning point 4."
+    },
+    {
+      "id": "data",
+      "name": "Data",
+      "summary": "**Compile Data action (1AP):** add 1 Data point to a marker the operative controls (track it with a die). Not in turning point 1, or while within an enemy's control range. A marker can only gain one Data point per turning point.\n\n**Send Data action (1AP):** remove all Data points from a marker the operative controls. Turning point 4 only, not within an enemy's control range, and the marker must have Data points.\n\n**Victory points:**\n\n- At the end of turning points 2 and 3: 1VP if you performed more Compile Data actions than your opponent that turning point.\n- Each Send Data: VP equal to the Data points removed."
+    },
+    {
+      "id": "reboot",
+      "name": "Reboot",
+      "summary": "**Setup:** number the markers 1 to 3.\n\n**Every Strategy phase:** at the start of the Gambit step each player secretly picks a marker number with a die, then both reveal. If they match, that marker is inert this turning point. If not, the marker nobody picked is inert.\n\n**Reboot action (2AP):** a marker the operative controls is no longer inert. Not in turning point 1, or while within an enemy's control range.\n\n**Victory points:**\n\n- At the end of each turning point after the first: 1VP for each marker you control that isn't inert."
+    }
+  ]
+}

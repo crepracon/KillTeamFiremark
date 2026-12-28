@@ -4,10 +4,10 @@
     "selectionCount": 7,
     "leader": {
       "name": "Legionnaire Sergeant",
-      "weaponOptions": ["Bolt pistol and blazing blade", "Plasma pistol and chainsword"]
+      "weaponOptions": ["Bolt pistol; blazing blade", "Plasma pistol; chainsword"]
     },
     "operatives": [
-      { "name": "Legionnaire Gunner", "unique": true },
+      { "name": "Legionnaire Gunner", "unique": true, "weaponOptions": ["Bolt pistol; spectral weapons; meltagun or plasma gun"] },
       { "name": "Legionnaire Ancient", "unique": true },
       { "name": "Legionnaire Incinerator", "unique": true },
       { "name": "Spectral Legionnaire", "unique": false }
@@ -22,7 +22,7 @@
     "selectionCount": 4,
     "leader": {
       "name": "Killa Boss",
-      "weaponOptions": ["Kustom choppa or power klaw with kombi-rokkit or kustom shoota", "Kustom big shoota and gitstikka"]
+      "weaponOptions": ["Kustom choppa or power klaw; kombi-rokkit or kustom shoota", "Kustom big shoota; gitstikka"]
     },
     "fixedOperatives": [
       { "name": "Bomb Grot", "count": 1 },
@@ -30,11 +30,11 @@
       { "name": "Knife Grot", "count": 1 }
     ],
     "operatives": [
-      { "name": "Boss Nob", "unique": false },
+      { "name": "Boss Nob", "unique": false, "weaponOptions": ["Kustom choppa or power klaw; kombi-rokkit or kustom shoota"] },
       { "name": "Dakka Boss", "unique": true },
       { "name": "Hacka Boss", "unique": true },
       { "name": "Klaw Boss", "unique": true },
-      { "name": "Klobber Boss", "unique": true },
+      { "name": "Klobber Boss", "unique": true, "weaponOptions": ["Gobsmakka; kombi-rokkit or kustom shoota"] },
       { "name": "Skorcha Boss", "unique": true }
     ],
     "notes": [
@@ -611,7 +611,8 @@
     "leader": {
       "name": "Watchmaster",
       "weaponOptions": [
-        "Boltgun; Bayonet; plus one of (Bolt pistol / Plasma pistol / Relic laspistol) and one of (Chainsword / Power weapon)"
+        "Boltgun; Bayonet",
+        "One of (Bolt pistol / Plasma pistol / Relic laspistol); one of (Chainsword / Power weapon)"
       ]
     },
     "fixedOperatives": [
@@ -798,7 +799,7 @@
       "name": "Exaction Squad Proctor-Exactant",
       "weaponOptions": [
         "Combat shotgun; Repression baton",
-        "Shotpistol; Dominator maul & assault shield"
+        "Shot pistol; Dominator maul & assault shield"
       ]
     },
     "operatives": [
@@ -1153,7 +1154,7 @@
     "leader": {
       "name": "Hearthkyn Salvager Theyn",
       "weaponOptions": [
-        "One of (Autoch-pattern bolt pistol / Autoch-pattern bolter / Bolt revolver / EtaCarn plasma pistol / Ion blaster / Ion pistol); optionally Concavite gauntlet or plasma weapon"
+        "One of (Autoch-pattern bolt pistol / Autoch-pattern bolter / Bolt revolver / EtaCarn plasma pistol / Ion blaster / Ion pistol); Concussion gauntlet or Plasma weapon"
       ]
     },
     "operatives": [
@@ -1354,13 +1355,17 @@
         {
           "name": "Skitarii Ranger Alpha",
           "weaponOptions": [
-            "Galvanic rifle; Gun butt or Master-crafted radium pistol; Power weapon; plus Arc pistol or Phosphor blast pistol; Arc maul or Taser goad"
+            "Galvanic rifle; Gun butt",
+            "Master-crafted radium pistol; Power weapon",
+            "One of (Arc pistol / Phosphor blast pistol); one of (Arc maul / Taser goad)"
           ]
         },
         {
           "name": "Skitarii Vanguard Alpha",
           "weaponOptions": [
-            "Radium carbine; Gun butt or Master-crafted radium pistol; Power weapon; plus Arc pistol or Phosphor blast pistol; Arc maul or Taser goad"
+            "Radium carbine; Gun butt",
+            "Master-crafted radium pistol; Power weapon",
+            "One of (Arc pistol / Phosphor blast pistol); one of (Arc maul / Taser goad)"
           ]
         }
       ]
@@ -1478,7 +1483,8 @@
     "leader": {
       "name": "Navis Sergeant-At-Arms",
       "weaponOptions": [
-        "Navis shotgun; Navis hatchet; Bolt pistol or Heirloom autopistol; Chainsword or Power weapon"
+        "Navis shotgun; Navis hatchet",
+        "One of (Bolt pistol / Heirloom autopistol); one of (Chainsword / Power weapon)"
       ]
     },
     "operatives": [
@@ -1710,7 +1716,7 @@
       "name": "Kommando Boss Nob",
       "weaponOptions": [
         "Slugga; Big choppa",
-        "Slugga; Power klaw"
+        "Slugga; Power claw"
       ]
     },
     "operatives": [
@@ -2867,8 +2873,7 @@
     "leader": {
       "name": "XV26 Stealth Battlesuit Shas'Vre",
       "weaponOptions": [
-        "Pulse pistol",
-        "Burst cannon or Fusion blaster"
+        "Pulse pistol; Burst cannon or Fusion blaster"
       ]
     },
     "fixedOperatives": [
