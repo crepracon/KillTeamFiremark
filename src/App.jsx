@@ -149,28 +149,29 @@ const RULE_GLOSSARY = {
   'fusillade':      'This operative performs 2 attack sequences instead of 1 when using this weapon.',
   'indirect':       'Can target operatives not in line of sight, provided they are within range.',
   'limited':        'After using this weapon the stated number of times, the operative no longer has it.',
-  'relentless':     'For each normal success you retain, your opponent must discard one of their retained normal saves.',
+  'relentless':     'Re-roll any of your attack dice.',
   'psychic':        'Can only be used by a PSYKER operative.',
-  'seek':           'When selecting a valid target, operatives with a Conceal order cannot use terrain for cover.',
+  'seek light':     'Ignore Light terrain for targeting concealed operatives. Cover saves still apply.',
+  'seek':           'Ignore terrain cover for targeting concealed operatives. Cover saves still apply.',
   'reroll':         'Re-roll any or all dice in the attack sequence.',
   'explosive':      'After the attack sequence, each operative within 2" of the target suffers 1 hit (no critical hits).',
   'no cover':       'Cover has no effect against this weapon.',
-  'piercing':       'For each X Piercing, your opponent must discard X of their retained normal saves.',
-  'piercing crits': 'For each critical success you retain, your opponent must discard X of their retained saves.',
+  'piercing crits': 'If you retain one or more critical successes, the defender rolls X fewer defence dice in total.',
+  'piercing':       'The defender rolls X fewer defence dice.',
   'lethal':         'Your successes equal to or greater than X are critical successes, e.g. Lethal 5+.',
-  'blast':          'Every operative within X" of the primary target is also a secondary target (roll separately). Secondary targets are in cover/obscured if the primary was.',
-  'torrent':        'Select a primary target, then select any number of other valid targets within X" of it as secondary targets. Roll each sequence separately.',
+  'blast':          'After the primary shot, roll separately for each other operative visible to the primary target within X″ of it. Include friendlies and concealed operatives. Apply the primary target’s cover and obscured status.',
+  'torrent':        'Choose additional valid targets within X″ of the primary target and outside friendly control range. Resolve each shot separately in any order.',
   'devastating':    'Each retained critical success immediately inflicts X damage on the target. If it starts with a distance (e.g. 1" Devastating X), inflict X damage on that operative and each other operative visible and within that distance.',
   'sustained':      'Each critical success scores X additional normal hits.',
   'grav':           'If the attack roll equals or exceeds the target\'s Save, discard all of their retained saves.',
   'saturate':       'The defender cannot retain cover saves.',
   'hot':            'After use, roll one D6: if the result is less than the weapon\'s Hit stat, inflict damage on this operative equal to the result × 2.',
   'shock':          'The first time you strike with a critical success in each sequence, also discard one of your opponent\'s unresolved normal successes (or a critical success if there are none).',
-  'severe':         'If you don\'t retain any critical successes, you can change one of your normal successes to a critical success.',
+  'severe':         'With no critical successes, upgrade one normal success to critical. This triggers Devastating and Piercing Crits, but neither Punishing nor Rending.',
   'punishing':      'If you retain any critical successes, you can retain one of your fails as a normal success instead of discarding it.',
   'accurate':       'You can retain up to X attack dice as normal successes without rolling them.',
   'range':          'Only operatives within X" of the active operative can be valid targets.',
-  'vantage':        'An operative in a Vantage position gains Accurate based on elevation. Vantage 1 (2"+ high): gains Accurate 1. Vantage 2 (4"+ high): gains Accurate 2. Accurate X = retain up to X attack dice as normal successes without rolling.',
+  'vantage':        'Against an Engage order, shooting from at least 2″ higher grants Accurate 1, or Accurate 2 at 4″. From 2″ above, Light cover alone cannot hide a visible concealed target, but it can retain two normal saves or one critical save. When shooting up, a rampart above the targeting line within the target’s control range intervenes. A qualifying Heavy rampart gives Heavy cover.',
 };
 
 const WR_ABBREV = {
@@ -1272,7 +1273,8 @@ function JointOpsView() {
         <div className="eyebrow">Co-op / Solo</div>
         <h2 style={{ fontFamily: "var(--display)", fontWeight: 700, fontSize: 28, letterSpacing: ".5px" }}>Joint Ops</h2>
         <p className="jo-attribution">{m._meta.attribution} <a href={m._meta.source} target="_blank" rel="noopener noreferrer" style={{ color: "var(--teal)" }}>Source ↗</a></p>
-        <p className="jo-cache-date">Cached {m._meta.fetchedDate}</p>
+        <p className="jo-cache-date">Core missions checked {m._meta.reviewedDate} · original data {m._meta.fetchedDate}</p>
+        <p className="ops-note">Breach, Sabotage and Escape use their own victory conditions. Ignore Approved Ops scores for these missions. <a href="https://www.warhammer-community.com/en-gb/downloads/kill-team/" target="_blank" rel="noreferrer">Other GW mission packs and updates</a></p>
       </div>
 
       <div className="rules-accordion">
@@ -1700,7 +1702,7 @@ const ACTIONS = [
   { name: "FALL BACK", ap: 2, plus: "Move up to move distance. Must start within and finish outside of Control range 1\".", no: "Repos, Charge or finish in Controlled Range" },
   { name: "DASH", ap: 1, plus: "Move up to move distance (max 3\").", no: "Charge, Controlled by, through Control Range" },
   { name: "SHOOT", ap: 1, plus: "+2 normal DF dice, can discard 1 Crit.", no: "In Conceal, Controlled by, target is Controlled" },
-  { name: "FIGHT", ap: 1, plus: "+Only Crit die parry Crit. Target is outside of Control range (1\"). Door: no touch of doorway, target is outside 2\".", no: null },
+  { name: "FIGHT", ap: 1, plus: "Fight an enemy within control range. Only a critical success can block a critical success. See terrain rules for special fights.", no: null },
   { name: "PICK UP MARKER", ap: 1, plus: "Remove controlled marker to carry it.", no: "Controlled by, already Carrying" },
   { name: "PLACE MARKER", ap: 1, plus: "Place carrying marker in control range (OAP if incap.).", no: "Pick Up in this activation" },
   { name: "COUNTERACT", ap: null, plus: "Only if no ready operatives. Perform any 1AP action. Move limit 2\".", no: "Conceal Order" },
@@ -1736,10 +1738,10 @@ const TERRAIN_RULES = [
   { name: "Heavy", desc: "Cover and obscure (only one by 1 terrain)." },
   { name: "Light", desc: "Cover only." },
   { name: "Accessible", desc: "1\" for moving through." },
-  { name: "Vantage", desc: "2\" lower Engaged: Accurate 1. 4\" lower Engaged: Accurate 2. 2\" lower Concealed & in Light Cover: ignore Cover but retain 1 Crit Sv or 2 Sv. Shot from below: cover is Light or Heavy depending on the parapet terrain in front of the vantage operative, not always Light." },
+  { name: "Vantage", desc: RULE_GLOSSARY.vantage },
   { name: "Climb", desc: "Within 1\" of climbable terrain. Vertical distance min 2\", can't stop midway or dash. Ladders can't boost you beyond their span to reach a higher ledge in a single Reposition." },
   { name: "Drop", desc: "Move complete from terrain, move vertical distance down (first 2\" for free)." },
-  { name: "Jump", desc: "Move up to 4\" horizontally and straight, can jump on terrain 1\" higher." },
+  { name: "Jump", desc: "Jump from Vantage more than 2″ above the floor. Climb any rampart first. Move straight up to 4″ horizontally from the edge, then drop or climb." },
 ];
 
 const TP_PHASES = [
@@ -1808,7 +1810,7 @@ function RulesView() {
               ["6. Select Tac Op", ["Secretly select Tac Op from KT archetype"]],
               ["7. Set up operatives (start who has ini)", ["Item by item set equip", "Group by group set up 1/3 of team (round up)", "All in Conceal order"]],
               ["8. Begin battle and play Turning Point 1", ["Secretly select Prim Op as Strategic Gambit in TP1"]],
-              ["9. End battle and Determine victor", ["Player with most victory points wins"]],
+              ["9. End of battle", ["Play four turning points even if one side is wiped out. Each op caps at 6 VP. Add half your Primary Op score, rounding up. Highest total wins, equal scores draw."]],
             ].map(([title, pts]) => (
               <div key={title} className="rules-step">
                 <div className="rules-step-title">{title}</div>
@@ -1827,7 +1829,7 @@ function RulesView() {
               </div>
             ))}
           </div>
-          <div className="rules-note" style={{ marginTop: 6 }}>* Skip phases for Turning Point 1</div>
+          <div className="rules-note" style={{ marginTop: 6 }}>Both players gain 1 CP in TP1. From TP2 the player without initiative gains 2 CP instead.</div>
         </AccordionItem>
 
         <AccordionItem title="Orders & Reference" isOpen={io("orders")} onToggle={() => toggle("orders")}>
@@ -1888,6 +1890,19 @@ function RulesView() {
           <div style={{ padding: "4px 0 8px" }}>
             <img src={withBase("/Rules_Targeting.png")} alt="Targeting rules" style={{ width: "100%", borderRadius: 3, display: "block" }} />
           </div>
+        </AccordionItem>
+
+        <AccordionItem title="Armageddon terrain" isOpen={io("armageddon")} onToggle={() => toggle("armageddon")}>
+          {[
+            ["Ruins", "Heavy. Sealed window and fan gaps block sight. The large ruin’s upper floor is Ceiling and Vantage, level with bunker roofs for targeting. Its door is Accessible and ignored for control-range visibility. For the barred window above the fan, one end of the sight line must be within 1″ horizontally."],
+            ["Wrecks and debris", "Heavy wrecks are Heavy. Light wrecks and debris are Light. Fan and barricade gaps in debris block sight."],
+            ["Bunker setup", "Heavy walls, Vantage roof. Keep equipment and deployment markers over 2″ from entrances and window alcoves. Maximum base size inside is 50 mm round or 60 × 35 mm oval."],
+            ["Garrison", "Finish a Dash, Reposition or Fall Back at the inner rampart or with the entrance in control range. Take an empty window. Up to four friendlies can garrison an unopposed bunker. A move can switch windows or exit via the rampart or entrance. No entering and leaving during one activation or counteraction."],
+            ["Windows", "See to or from an assigned window, never through the bunker. Measure to the alcove if closer. Roof and occupants cannot see or engage each other. Upgrade an available cover save to critical or retain another normal save, without stacking Vantage. Retaliate first through wholly intervening Heavy terrain."],
+            ["Searchlight", "Touch the rampart inside to use the light for visibility both ways. Neither side benefits from obscuring against the other. Larger bases can qualify by touching both low sections if the light is free."],
+            ["Bunker Fight · 1 AP", "Outside enemy control range, fight from the floor with the entrance in control range against an occupant, or from inside against a floor target within 2″ of the entrance. Treat the pair as in control range for this fight."],
+          ].map(([name, text]) => <div className="rules-block" key={name}><b>{name}</b><p>{text}</p></div>)}
+          <a href="https://www.warhammer-community.com/en-gb/downloads/kill-team/" target="_blank" rel="noreferrer">GW downloads · see Killzone Armageddon for diagrams and placement exceptions</a>
         </AccordionItem>
 
         <AccordionItem title="Weapon Rules" isOpen={io("special")} onToggle={() => toggle("special")}>
@@ -1969,7 +1984,7 @@ function RulesView() {
                 <div className="rules-step-pt">- Auto-retain 1 Crit Save</div>
                 <div className="rules-step-pt">- Or 2 Normal Saves</div>
                 <div className="rules-sub" style={{ fontSize: 15, marginTop: 6, marginBottom: 2 }}>Shot from below:</div>
-                <div className="rules-step-pt">- Cover is Light or Heavy depending on the parapet terrain and target line (not fixed)</div>
+                <div className="rules-step-pt">- A rampart above the targeting line counts as intervening if within the target’s control range. A Heavy rampart can therefore give Heavy cover.</div>
               </div>
             </div>
           </div>
