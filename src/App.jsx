@@ -5,7 +5,7 @@ import {
   Zap, Flag, Pencil, ArrowLeft, Footprints, Package, ScrollText, Copy, Search,
   Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download, Upload, Share2, Undo2,
 } from "lucide-react";
-import { get as idbGet, set as idbSet } from "idb-keyval";
+import { get as idbGet, set as idbSet, setMany as idbSetMany } from "idb-keyval";
 import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, describeOnlineError, withTimeout, isOnlineError } from "./firebase.js";
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
@@ -47,13 +47,9 @@ const MAX_TEAM_SNAPSHOTS = 5;
 
 async function pushTeamsSnapshot(teams) {
   if (!teams || teams.length === 0) return;
-  try {
-    const existing = (await store.load(TEAMS_SNAPSHOT_KEY, [])) || [];
-    const next = [{ ts: new Date().toISOString(), teams }, ...existing].slice(0, MAX_TEAM_SNAPSHOTS);
-    await store.save(TEAMS_SNAPSHOT_KEY, next);
-  } catch (e) {
-    console.error("snapshot failed", e);
-  }
+  const existing = (await idbGet(TEAMS_SNAPSHOT_KEY)) ?? [];
+  const next = [{ ts: new Date().toISOString(), teams }, ...existing].slice(0, MAX_TEAM_SNAPSHOTS);
+  await idbSet(TEAMS_SNAPSHOT_KEY, next);
 }
 
 async function loadTeamsSnapshots() {
@@ -426,25 +422,18 @@ function makeSourceStamp(killteamId, libTeam) {
 // baseline team are left unstamped and are never flagged.
 function stampSourceFromBaseline(team) {
   if (team.source) return team; // never overwrite an existing stamp
-  let killteamId = team.killteamId || KT_ID_MAP[team.name] || null;
-  if (!killteamId) {
-    // Only try a fuzzy name match as part of this one-time step —
-    // never on every load.
-    const fuzzyName = Object.keys(KT_ID_MAP).find((k) => team.name && team.name.includes(k));
-    if (fuzzyName) killteamId = KT_ID_MAP[fuzzyName];
-  }
+  const killteamId = team.killteamId;
   if (!killteamId) return team; // no fill possible, leave untouched
   const baseline = baselineFingerprints.teams[killteamId];
-  let next = team;
-  if (!next.killteamId) next = { ...next, killteamId };
-  if (!baseline) return next;
+  if (!baseline) return team;
   const opFps = {};
-  for (const op of next.operatives || []) {
-    const key = op.libraryName || op.name;
+  for (const op of team.operatives || []) {
+    const key = op.libraryName;
     if (key && baseline.opFps[key] !== undefined) opFps[key] = baseline.opFps[key];
   }
+  if (!Object.keys(opFps).length) return team;
   return {
-    ...next,
+    ...team,
     source: {
       killteamId,
       dataVersion: baselineFingerprints.dataVersion,
@@ -802,9 +791,14 @@ function TeamsView({ teams, setTeams, storagePersisted }) {
   };
 
   const applyRulesUpdateToTeam = async (team, libTeam) => {
-    await pushTeamsSnapshot(teams);
+    try {
+      await pushTeamsSnapshot(teams);
+    } catch {
+      window.alert("Couldn’t save a backup. Your team hasn’t changed. Check browser storage and try again.");
+      return;
+    }
     const updated = applyRulesUpdate(team, libTeam);
-    setTeams(teams.map((t) => (t.id === updated.id ? updated : t)));
+    setTeams((current) => current.map((t) => (t === team ? updated : t)));
     setReviewing(null);
   };
 
@@ -3847,6 +3841,8 @@ export default function App() {
   const [teams, setTeams] = useState([]);
   const [game, setGame] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  const [rosterUnavailable, setRosterUnavailable] = useState(false);
+  const initialTeams = useRef(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [ruleTooltip, setRuleTooltip] = useState(null);
   const firstSave = useRef(true);
@@ -3923,24 +3919,31 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
-      const t = await store.load("kt:teams", null);
-      const schemaVersion = await store.load("kt:schemaVersion", 0);
-      let next = t || [];
-      if (schemaVersion < SCHEMA_VERSION) {
-        try {
-          if (t && t.length > 0) await pushTeamsSnapshot(t); // safety net before a one-time migration
-          const migratedOnce = runSchemaMigrations(t || [], schemaVersion);
-          if (t && t.length > 0 && migratedOnce.length === 0) {
-            console.error("Migration produced no teams from non-empty saved data; keeping originals to avoid data loss.");
-          } else {
-            next = migratedOnce;
-          }
-          await store.save("kt:schemaVersion", SCHEMA_VERSION);
-        } catch (e) {
-          console.error("Team migration failed; keeping raw saved teams to avoid data loss:", e);
+      let next;
+      try {
+        const stored = await idbGet("kt:teams");
+        next = stored === undefined ? [] : stored;
+        if (!Array.isArray(next)) throw new Error("Unexpected saved team format");
+        const version = (await idbGet("kt:schemaVersion")) ?? 0;
+        if (cancelled) return;
+        if (version < SCHEMA_VERSION) {
+          await pushTeamsSnapshot(next);
+          const migrated = runSchemaMigrations(next, version);
+          if (migrated.length !== next.length) throw new Error("Unexpected roster size");
+          const writes = [["kt:schemaVersion", SCHEMA_VERSION]];
+          if (migrated.some((team, i) => team !== next[i])) writes.push(["kt:teams", migrated]);
+          await idbSetMany(writes);
+          next = migrated;
         }
+      } catch (error) {
+        console.error("Couldn't load saved teams safely", error);
+        if (!cancelled) setRosterUnavailable(true);
+        return;
       }
+      if (cancelled) return;
+      initialTeams.current = next;
       setTeams(next);
       const initGameId = new URLSearchParams(window.location.search).get("game") || localStorage.getItem("kt:gameId");
       if (initGameId) {
@@ -3952,9 +3955,12 @@ export default function App() {
       }
       setLoaded(true);
     })();
+    return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => { if (loaded) store.save("kt:teams", teams); }, [teams, loaded]);
+  useEffect(() => {
+    if (loaded && teams !== initialTeams.current) store.save("kt:teams", teams);
+  }, [teams, loaded]);
   useEffect(() => {
     if (!loaded) return;
     if (firstSave.current) { firstSave.current = false; return; }
@@ -3986,6 +3992,7 @@ export default function App() {
 
   const [battleBlock, setBattleBlock] = useState(null);
 
+  if (rosterUnavailable) return <p style={{color:"white", padding:24}}>Couldn’t safely open your teams. Check browser storage and refresh. Don’t clear site data.</p>;
   if (!loaded) return null;
 
   return (
