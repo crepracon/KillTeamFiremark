@@ -1,4 +1,47 @@
 {
+  "Legion Of The Damned": {
+    "size": 8,
+    "selectionCount": 7,
+    "leader": {
+      "name": "Legionnaire Sergeant",
+      "weaponOptions": ["Bolt pistol and blazing blade", "Plasma pistol and chainsword"]
+    },
+    "operatives": [
+      { "name": "Legionnaire Gunner", "unique": true },
+      { "name": "Legionnaire Ancient", "unique": true },
+      { "name": "Legionnaire Incinerator", "unique": true },
+      { "name": "Spectral Legionnaire", "unique": false }
+    ],
+    "notes": [
+      "Only Spectral Legionnaires can repeat.",
+      "The Gunner carries a bolt pistol, spectral weapons and either a meltagun or a plasma gun."
+    ]
+  },
+  "Nobz Mob": {
+    "size": 8,
+    "selectionCount": 4,
+    "leader": {
+      "name": "Killa Boss",
+      "weaponOptions": ["Kustom choppa or power klaw with kombi-rokkit or kustom shoota", "Kustom big shoota and gitstikka"]
+    },
+    "fixedOperatives": [
+      { "name": "Bomb Grot", "count": 1 },
+      { "name": "Gun Grot", "count": 1 },
+      { "name": "Knife Grot", "count": 1 }
+    ],
+    "operatives": [
+      { "name": "Boss Nob", "unique": false },
+      { "name": "Dakka Boss", "unique": true },
+      { "name": "Hacka Boss", "unique": true },
+      { "name": "Klaw Boss", "unique": true },
+      { "name": "Klobber Boss", "unique": true },
+      { "name": "Skorcha Boss", "unique": true }
+    ],
+    "notes": [
+      "Only Boss Nobs can repeat. Each takes a kustom choppa or power klaw and a kombi-rokkit or kustom shoota.",
+      "The Klobber Boss takes a gobsmakka and either a kombi-rokkit or a kustom shoota."
+    ]
+  },
   "Angels Of Death": {
     "size": 6,
     "selectionCount": 5,
