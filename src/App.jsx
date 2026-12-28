@@ -7,7 +7,7 @@ import {
   Square, CheckSquare, Eye, EyeOff, Dice6, ClipboardList, Lock, UserX, Download, Upload, Share2, Undo2,
   ArrowUp, ArrowDown, ListOrdered,
 } from "lucide-react";
-import { get as idbGet, set as idbSet } from "idb-keyval";
+import { get as idbGet, set as idbSet, setMany as idbSetMany } from "idb-keyval";
 import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, describeOnlineError, withTimeout, isOnlineError } from "./firebase.js";
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
@@ -18,7 +18,7 @@ import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
 import ktMeta from "./data/kt24_meta.json";
 import baselineFingerprints from "./data/kt24_rules_baseline.json";
-import { fingerprintTeam, teamContentHash } from "./lib/ruleSignature.js";
+import { fingerprintTeam, teamContentHash, normalizeText } from "./lib/ruleSignature.js";
 import {
   isCarried, carriedWeapons, weaponKey, findLibraryOperative, compareWithDatacard,
   weaponOptionViolations, defaultLoadout, countCarriedWeapon, libraryRoster,
@@ -61,13 +61,9 @@ const MAX_TEAM_SNAPSHOTS = 5;
 
 async function pushTeamsSnapshot(teams) {
   if (!teams || teams.length === 0) return;
-  try {
-    const existing = (await store.load(TEAMS_SNAPSHOT_KEY, [])) || [];
-    const next = [{ ts: new Date().toISOString(), teams }, ...existing].slice(0, MAX_TEAM_SNAPSHOTS);
-    await store.save(TEAMS_SNAPSHOT_KEY, next);
-  } catch (e) {
-    console.error("snapshot failed", e);
-  }
+  const existing = (await idbGet(TEAMS_SNAPSHOT_KEY)) ?? [];
+  const next = [{ ts: new Date().toISOString(), teams }, ...existing].slice(0, MAX_TEAM_SNAPSHOTS);
+  await idbSet(TEAMS_SNAPSHOT_KEY, next);
 }
 
 async function loadTeamsSnapshots() {
@@ -227,7 +223,8 @@ function injuredHit(skill) {
 }
 
 function checkTeamComposition(team) {
-  const rules = compositionRules[team.name];
+  const checkFixed = ["ORK-NOB", "IMP-LOTD"].includes(team.killteamId);
+  const rules = compositionRules[checkFixed ? libraryTeamByKtId(team.killteamId)?.name : team.name];
   if (!rules) return [];
   const ops = team.operatives;
   if (!ops || ops.length === 0) return [];
@@ -278,6 +275,15 @@ function checkTeamComposition(team) {
   for (const op of ops) {
     const base = norm(typeName(op)).replace(/\s*\(.*?\)\s*$/, "").trim();
     nameCounts[base] = (nameCounts[base] || 0) + 1;
+  }
+
+  if (checkFixed) {
+    if (nameCounts[norm(rules.leader.name)] > 1) violations.push("Only one leader allowed");
+    for (const op of rules.fixedOperatives || []) {
+      if (nameCounts[norm(op.name)] !== op.count) violations.push(`Needs exactly ${op.count} ${op.name}`);
+    }
+    const selected = rules.operatives.reduce((n, op) => n + (nameCounts[norm(op.name)] || 0), 0);
+    if (selected !== rules.selectionCount) violations.push(`Choose ${rules.selectionCount} operatives from the selection list`);
   }
 
   // 3. Unique violations
@@ -374,6 +380,7 @@ function renderNotePara(text) {
 const GROUP_COLORS = ["#e9a23b", "#46a7bd", "#d6453f", "#5fae6e", "#a87bd6", "#d68a46"];
 
 const KT_ID_MAP = {
+  "Legion Of The Damned":"IMP-LOTD", "Nobz Mob":"ORK-NOB",
   "Angels Of Death":"IMP-AOD","Battleclade":"IMP-BC","Blades Of Khaine":"AEL-BOK",
   "Blooded":"CHAOS-BLD","Brood Brothers":"TYR-BBRO","Canoptek Circle":"NEC-CAN",
   "Celestian Insidiants":"IMP-CI","Chaos Cult":"CHAOS-CULT","Corsair Voidscarred":"AEL-COR",
@@ -438,25 +445,18 @@ function makeSourceStamp(killteamId, libTeam) {
 // baseline team are left unstamped and are never flagged.
 function stampSourceFromBaseline(team) {
   if (team.source) return team; // never overwrite an existing stamp
-  let killteamId = team.killteamId || KT_ID_MAP[team.name] || null;
-  if (!killteamId) {
-    // Only try a fuzzy name match as part of this one-time step —
-    // never on every load.
-    const fuzzyName = Object.keys(KT_ID_MAP).find((k) => team.name && team.name.includes(k));
-    if (fuzzyName) killteamId = KT_ID_MAP[fuzzyName];
-  }
+  const killteamId = team.killteamId;
   if (!killteamId) return team; // no fill possible, leave untouched
   const baseline = baselineFingerprints.teams[killteamId];
-  let next = team;
-  if (!next.killteamId) next = { ...next, killteamId };
-  if (!baseline) return next;
+  if (!baseline) return team;
   const opFps = {};
-  for (const op of next.operatives || []) {
-    const key = op.libraryName || op.name;
+  for (const op of team.operatives || []) {
+    const key = op.libraryName;
     if (key && baseline.opFps[key] !== undefined) opFps[key] = baseline.opFps[key];
   }
+  if (!Object.keys(opFps).length) return team;
   return {
-    ...next,
+    ...team,
     source: {
       killteamId,
       dataVersion: baselineFingerprints.dataVersion,
@@ -486,7 +486,7 @@ function runSchemaMigrations(teams, fromVersion) {
 // --- Review-screen diff + update helpers -----------------------------
 
 function fieldsDiffer(a, b) {
-  return String(a ?? "") !== String(b ?? "");
+  return normalizeText(a) !== normalizeText(b);
 }
 
 // Compares one of my operatives against its current library counterpart
@@ -547,7 +547,7 @@ function diffTeamAgainstLibrary(team, libTeam) {
   const equipChanges = [];
   for (const e of team.equipment || []) {
     const libE = (libTeam.equipment || []).find((le) => le.name === e.name);
-    if (libE && fieldsDiffer(e.text, libE.text)) equipChanges.push({ label: e.name, kind: "changed" });
+    if (libE && fieldsDiffer(e.text, libE.text)) equipChanges.push({ label: e.name, kind: "changed", text: libE.text });
   }
   for (const e of libTeam.equipment || []) {
     if (!myEquipNames.has(e.name)) equipChanges.push({ label: e.name, kind: "new" });
@@ -814,9 +814,14 @@ function TeamsView({ teams, setTeams, storagePersisted }) {
   };
 
   const applyRulesUpdateToTeam = async (team, libTeam) => {
-    await pushTeamsSnapshot(teams);
+    try {
+      await pushTeamsSnapshot(teams);
+    } catch {
+      window.alert("Couldn’t save a backup. Your team hasn’t changed. Check browser storage and try again.");
+      return;
+    }
     const updated = applyRulesUpdate(team, libTeam);
-    setTeams(teams.map((t) => (t.id === updated.id ? updated : t)));
+    setTeams((current) => current.map((t) => (t === team ? updated : t)));
     setReviewing(null);
   };
 
@@ -1046,6 +1051,7 @@ function TeamReview({ team, libTeam, onApply, onKeep, onBack }) {
           {diff.equipChanges.map((eq, i) => (
             <div key={`e${i}`} className="review-line">
               {eq.kind === "new" ? <>New equipment available: <b>{eq.label}</b></> : <>Equipment text updated: <b>{eq.label}</b></>}
+              {eq.text && <details><summary>View current rule</summary>{highlightMods(eq.text)}</details>}
             </div>
           ))}
         </div>
@@ -1726,6 +1732,7 @@ const SPECIAL_RULES = [
 ];
 
 const TERRAIN_RULES = [
+  { name: "Volkus stronghold", desc: "The broken vent and all gaps in the upper floor are Blocking terrain. You can’t shoot through them between levels." },
   { name: "Heavy", desc: "Cover and obscure (only one by 1 terrain)." },
   { name: "Light", desc: "Cover only." },
   { name: "Accessible", desc: "1\" for moving through." },
@@ -3104,18 +3111,20 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
         onSmallKills={(v) => patchSide(active, (s) => ({ ...s, smallKills: Math.max(0, Math.min(MAX_KILL_PIPS, v)) }))}
         onCapturePoints={(v) => patchSide(active, (s) => ({ ...s, capturePoints: v }))}
         onOp={(opId, patch) => patchSide(active, (s) => ({ ...s, ops: s.ops.map((o) => (o.id === opId ? { ...o, ...patch } : o)) }))}
-        onTogglePloy={(p) => {
+        onTogglePloy={(p, vsStrategy = false) => {
           const s = game.sides[active];
           const isActive = (s.activePloys || []).includes(p.id);
-          if (!isActive && s.cp < p.cp) { log(`${s.name}: not enough CP for ${p.name}`); return; }
+          const cost = ployCost(s, p, vsStrategy);
+          if (!isActive && s.cp < cost) { log(`${s.name}: not enough CP for ${p.name}`); return; }
           patchSide(active, (ss) => ({
             ...ss,
-            cp: isActive ? ss.cp + p.cp : ss.cp - p.cp,
+            cp: isActive ? ss.cp + cost : ss.cp - cost,
+            ...(hasStrategySurcharge(p) ? { strategySurchargePloyId: !isActive && vsStrategy ? p.id : null } : {}),
             activePloys: isActive
               ? (ss.activePloys || []).filter(x => x !== p.id)
               : [...(ss.activePloys || []), p.id],
           }));
-          if (!isActive) log(`${s.name} used ${p.name} (−${p.cp} CP)`);
+          if (!isActive) log(`${s.name} used ${p.name} (−${cost} CP)`);
         }}
         onAddTacOp={(op) => patchSide(active, (s) => ({ ...s, tacOps: [...(s.tacOps || []), op] }))}
         onRemoveTacOp={(id) => patchSide(active, (s) => ({ ...s, tacOps: (s.tacOps || []).filter(o => o.id !== id), scoredTacOps: (s.scoredTacOps || []).filter(x => x !== id) }))}
@@ -3427,6 +3436,16 @@ function GameTacOps({ side, onAddTacOp, onRemoveTacOp }) {
   );
 }
 
+function hasStrategySurcharge(p) {
+  return p.name?.toLowerCase() === "absolute authority" && /additional CP.*strategy ploy/i.test(p.text || "");
+}
+
+function ployCost(side, p, vsStrategy = false) {
+  const active = (side.activePloys || []).includes(p.id);
+  const extra = active ? side.strategySurchargePloyId === p.id : vsStrategy;
+  return Number(p.cp) + (hasStrategySurcharge(p) && extra ? 1 : 0);
+}
+
 const MAX_KILL_PIPS = 40;
 
 function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, onCapturePoints, onOp, onTogglePloy, onAddTacOp, onRemoveTacOp, sideIdx, otherSides, onAddAplEffect, onRemoveAplEffect, tp, phase, showRules, onToggleRules, log, onNotes, logEntries, onClearLog, diceState, onDiceState, pinnedOpId, onPin, onBackToMine, readOnly = false, ownsSide = true }) {
@@ -3654,6 +3673,14 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
         const activePloys = side.activePloys || [];
         const PloyRow = ({ p, tag }) => {
           const isActive = activePloys.includes(p.id);
+          if (!isActive && hasStrategySurcharge(p)) return (
+            <div className="rules-block">
+              <div className="ploy-name">{shl(p.name)}</div>
+              <div className="ploy-desc">{highlightMods(p.text)}</div>
+              <button className="btn" disabled={readOnly} onClick={() => onTogglePloy(p)}>Counter firefight · {ployCost(side,p)}CP</button>
+              <button className="btn" disabled={readOnly} onClick={() => onTogglePloy(p,true)}>Counter strategy · {ployCost(side,p,true)}CP</button>
+            </div>
+          );
           return (
             <div className={"ploy-row " + p.type + (isActive ? " ploy-active" : "")}>
               <button className="ploy-body" onClick={() => onTogglePloy(p)}>
@@ -3661,7 +3688,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
                   <span className="ploy-name">{shl(p.name)}{tag && <span className="ploy-tag">{tag}</span>}</span>
                   {p.text && <span className="ploy-desc">{highlightMods(p.text)}</span>}
                 </div>
-                <span className="ploy-cost">{p.cp}CP</span>
+                <span className="ploy-cost">{ployCost(side,p)}CP</span>
               </button>
             </div>
           );
@@ -3828,7 +3855,7 @@ function unexpendEffects(op) {
 // Strategy phase, Ready step: "Each player readies all friendly operatives."
 function readySidesForNewTurningPoint(sides) {
   return sides.map((s) => ({
-    ...s, usedPloys: [], activePloys: [],
+    ...s, usedPloys: [], activePloys: [], strategySurchargePloyId: null,
     ops: s.ops.map((o) => {
       if (opIsDown(o)) return o;
       let effects = opAplEffects(o);
@@ -4381,6 +4408,8 @@ export default function App() {
   const [teams, setTeams] = useState([]);
   const [game, setGame] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  const [rosterUnavailable, setRosterUnavailable] = useState(false);
+  const initialTeams = useRef(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [ruleTooltip, setRuleTooltip] = useState(null);
   const firstSave = useRef(true);
@@ -4457,24 +4486,31 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
-      const t = await store.load("kt:teams", null);
-      const schemaVersion = await store.load("kt:schemaVersion", 0);
-      let next = t || [];
-      if (schemaVersion < SCHEMA_VERSION) {
-        try {
-          if (t && t.length > 0) await pushTeamsSnapshot(t); // safety net before a one-time migration
-          const migratedOnce = runSchemaMigrations(t || [], schemaVersion);
-          if (t && t.length > 0 && migratedOnce.length === 0) {
-            console.error("Migration produced no teams from non-empty saved data; keeping originals to avoid data loss.");
-          } else {
-            next = migratedOnce;
-          }
-          await store.save("kt:schemaVersion", SCHEMA_VERSION);
-        } catch (e) {
-          console.error("Team migration failed; keeping raw saved teams to avoid data loss:", e);
+      let next;
+      try {
+        const stored = await idbGet("kt:teams");
+        next = stored === undefined ? [] : stored;
+        if (!Array.isArray(next)) throw new Error("Unexpected saved team format");
+        const version = (await idbGet("kt:schemaVersion")) ?? 0;
+        if (cancelled) return;
+        if (version < SCHEMA_VERSION) {
+          await pushTeamsSnapshot(next);
+          const migrated = runSchemaMigrations(next, version);
+          if (migrated.length !== next.length) throw new Error("Unexpected roster size");
+          const writes = [["kt:schemaVersion", SCHEMA_VERSION]];
+          if (migrated.some((team, i) => team !== next[i])) writes.push(["kt:teams", migrated]);
+          await idbSetMany(writes);
+          next = migrated;
         }
+      } catch (error) {
+        console.error("Couldn't load saved teams safely", error);
+        if (!cancelled) setRosterUnavailable(true);
+        return;
       }
+      if (cancelled) return;
+      initialTeams.current = next;
       setTeams(next);
       const initGameId = new URLSearchParams(window.location.search).get("game") || localStorage.getItem("kt:gameId");
       if (initGameId) {
@@ -4486,9 +4522,12 @@ export default function App() {
       }
       setLoaded(true);
     })();
+    return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => { if (loaded) store.save("kt:teams", teams); }, [teams, loaded]);
+  useEffect(() => {
+    if (loaded && teams !== initialTeams.current) store.save("kt:teams", teams);
+  }, [teams, loaded]);
   useEffect(() => {
     if (!loaded) return;
     if (firstSave.current) { firstSave.current = false; return; }
@@ -4519,6 +4558,7 @@ export default function App() {
   }, [gameId]);
 
 
+  if (rosterUnavailable) return <p style={{color:"white", padding:24}}>Couldn’t safely open your teams. Check browser storage and refresh. Don’t clear site data.</p>;
   if (!loaded) return null;
 
   return (
