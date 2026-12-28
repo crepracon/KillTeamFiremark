@@ -101,6 +101,8 @@ export function resolveOptions(rules, teamName, op, libOp) {
   const raw = weaponOptionsFor(rules, teamName, op.libraryName || libOp?.name || op.name);
   if (!raw) return null;
   const names = new Map();
+  // This choice is an ability on the datacard, never a weapon profile.
+  if (raw.some(text => /shimmershield/i.test(text))) names.set("shimmershield", "Shimmershield");
   for (const w of (libOp?.weapons || op.weapons || [])) names.set(weaponKey(w.name), weaponDisplayName(w.name));
   const unmatched = [];
   const options = raw.map((text) => parseOption(text).map((slot) => slot.map((term) => {
@@ -146,7 +148,8 @@ export function weaponOptionViolations(rules, team, libTeam) {
   for (const op of team.operatives || []) {
     const resolved = resolveOptions(rules, team.name, op, findLibraryOperative(libTeam, op));
     if (!resolved || resolved.unmatched.length) continue;
-    if (matchesAnOption(op.weapons, resolved.options)) continue;
+    const choices = op.shimmershield ? [...(op.weapons || []), { name: "Shimmershield" }] : op.weapons;
+    if (matchesAnOption(choices, resolved.options)) continue;
     const who = stripTeamPrefix(op.name || op.libraryName || "Operative", team.name);
     const lead = carriedKeys(op.weapons).length === 0 ? "no weapon ticked, choose" : "choose";
     out.push(`${who}: ${lead} ${describeOptions(resolved.options)}`);

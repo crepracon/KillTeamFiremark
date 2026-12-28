@@ -1,4 +1,36 @@
 {
+  "Ratlings": {
+    "size": 11, "selectionCount": 10,
+    "leader": { "name": "Ratling Fixer", "weaponOptions": ["Battle rifle; fists", "Sniper rifle; fists"] },
+    "operatives": [
+      { "name": "Ratling Battlemutt", "unique": true },
+      { "name": "Bullgryn", "unique": false, "starred": true, "weaponOptions": ["Grenadier gauntlet or power maul; brute shield or slabshield"] },
+      { "name": "Ogryn", "unique": false, "starred": true },
+      { "name": "Ratling Big Shot", "unique": true },
+      { "name": "Ratling Bomber", "unique": true },
+      { "name": "Ratling Hardbit", "unique": true },
+      { "name": "Ratling Raider", "unique": true },
+      { "name": "Ratling Sneak", "unique": true },
+      { "name": "Ratling Sniper", "unique": false },
+      { "name": "Ratling Spotter", "unique": true },
+      { "name": "Ratling Stashmaster", "unique": true },
+      { "name": "Ratling Vox-Thief", "unique": true }
+    ],
+    "notes": ["Use up to three slots in total for Ogryns, Bullgryns or free Ratling ploys. Choose free ploys in the Ploys tab."]
+  },
+  "Strike Force Variel": {
+    "size": 6, "selectionCount": 6,
+    "operatives": [
+      { "name": "Lieutenant Variel", "unique": true },
+      { "name": "Veteran Sergeant Ramus", "unique": true },
+      { "name": "Brother Belath", "unique": true },
+      { "name": "Brother Nahrden", "unique": true },
+      { "name": "Brother Maphael", "unique": true },
+      { "name": "Brother Zeradim", "unique": true },
+      { "name": "Brother Haroth", "unique": true }
+    ],
+    "notes": ["Choose six different operatives. Source — KTDash. No standalone GW PDF available."]
+  },
   "Legion Of The Damned": {
     "size": 8,
     "selectionCount": 7,
