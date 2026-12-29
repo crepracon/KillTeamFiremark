@@ -2716,7 +2716,7 @@ function CaptureToast({ note }) {
 }
 
 function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayerIndex, isHost }) {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => gameId && !isHost && myPlayerIndex >= 0 ? myPlayerIndex : 0);
 
   // The whole app takes on the colour of the side being viewed.
   const viewedColor = groupColor(game.sides[active]);
@@ -3050,7 +3050,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
       {showRules && <RulesView />}
       {!showRules && <SidePanel
         key={active}
-        readOnly={gameId !== null && !isHost && myPlayerIndex !== active}
+        readOnly={!!gameId && !isHost && !ownsIdx(active)}
         ownsSide={!gameId || game.sides[active]?.ownerId === playerId}
         side={game.sides[active]}
         onCp={(v) => patchSide(active, (s) => ({ ...s, cp: Math.max(0, v) }))}
@@ -3415,8 +3415,19 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
   const score = scoreFor(sides, sideIdx, ops.ended);
   const pipCount = Math.min(MAX_KILL_PIPS, Math.max(8, enemyStartCount(sides, sideIdx)));
 
+  // Reading a keyword nested inside a play control must never activate the control.
+  const guardReadOnly = (event) => {
+    // Inventory is portalled outside the panel, but React still bubbles its clicks here.
+    if (!event.currentTarget.contains(event.target)) return;
+    if (event.target.closest(".rule-tip, .weap-rule-tag--tip, .vantage-kw")) return;
+    if (event.target.closest("button:not(.view-ok):not(.back-to-mine), input, select, textarea")) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
   return (
-    <div className={"panel" + (readOnly ? " panel-readonly" : "")}>
+    <div className={"panel" + (readOnly ? " panel-readonly" : "")}
+      onClickCapture={readOnly ? guardReadOnly : undefined}>
       {readOnly && (
         <div className="readonly-banner">
           <Eye size={14} /> Viewing {side.name}'s side
@@ -3519,7 +3530,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           <span>Ops</span>
         </button>
         <TeamRulesLink team={{ name: side.teamName, killteamId: side.killteamId }} block />
-        <button className={"res-block rules-inline-btn view-ok" + (invOpen ? " on" : "")} onClick={() => setInvOpen(v => !v)}>
+        <button className="res-block rules-inline-btn view-ok" aria-expanded={invOpen} onClick={() => setInvOpen(true)}>
           <Package size={26} />
           <span>Inventory</span>
         </button>
@@ -3541,15 +3552,17 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           onLog={log} onAddTacOp={onAddTacOp} onRemoveTacOp={onRemoveTacOp} />
       )}
 
-      {invOpen && (
-        <div className="inventory-panel">
-          <div className="ops-title">Inventory</div>
-          {side.equipment.length === 0
-            ? <p className="ops-note">No equipment chosen for this game — pick it in Your Kill Teams before starting.</p>
-            : side.equipment.map((e) => (
-              <div key={e.id} className="equip-item"><b>{e.name}</b>{e.text && <span>{highlightMods(e.text)}</span>}</div>
-            ))}
-        </div>
+      {invOpen && createPortal(
+        <Modal title={`Inventory · ${side.name}`} onClose={() => setInvOpen(false)}>
+          <div className="inventory-panel">
+            <div className="ops-title">{side.teamName}</div>
+            {!side.equipment?.length
+              ? <p className="ops-note">No equipment selected for this team at the start of the battle.</p>
+              : side.equipment.map((e) => (
+                <div key={e.id} className="equip-item"><b>{e.name}</b>{e.text && <span>{highlightMods(e.text)}</span>}</div>
+              ))}
+          </div>
+        </Modal>, document.querySelector(".app")
       )}
 
       {sideNotesOpen && (
@@ -3646,7 +3659,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           <div className="ploy-bars">
             {stratPloys.length > 0 && (
               <div className="ploy-bar-section">
-                <button className="ploy-bar-toggle strategy" onClick={() => setStratOpen(v => !v)}>
+                <button className="ploy-bar-toggle strategy view-ok" onClick={() => setStratOpen(v => !v)}>
                   <span>Strategic Ploys</span>
                   <span className="ploy-bar-meta">
                     {activePloys.filter(id => stratPloys.some(p => p.id === id)).length > 0 &&
@@ -3663,7 +3676,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
             )}
             {ffPloys.length > 0 && (
               <div className="ploy-bar-section">
-                <button className="ploy-bar-toggle firefight" onClick={() => setFfOpen(v => !v)}>
+                <button className="ploy-bar-toggle firefight view-ok" onClick={() => setFfOpen(v => !v)}>
                   <span>Firefight Ploys</span>
                   <span className="ploy-bar-meta">
                     {activePloys.filter(id => ffPloys.some(p => p.id === id)).length > 0 &&
@@ -4148,7 +4161,8 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
                     </button>
                   )}
                   <button
-                    className={"op-ability-btn" + (effectiveOpen.has(i) ? " open" : "")}
+                    className={"op-ability-btn view-ok" + (effectiveOpen.has(i) ? " open" : "")}
+                    aria-expanded={effectiveOpen.has(i)}
                     onClick={() => setOpenAbilities(prev => { const n = new Set(prev); n.has(i) ? n.delete(i) : n.add(i); return n; })}
                   >
                     {a.cost && <span className="ability-cost">{a.cost}</span>}
@@ -5472,7 +5486,8 @@ select.inp{appearance:none}
 .claim-card-name{font-family:var(--display);font-weight:700;font-size:20px;color:var(--text)}
 .claim-card-team{font-size:15px;color:var(--muted)}
 .readonly-banner{display:flex;align-items:center;gap:7px;padding:6px 12px;background:rgba(255,255,255,.04);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);margin:-16px -16px 12px}
-.panel-readonly button,.panel-readonly input,.panel-readonly select,.panel-readonly textarea{pointer-events:none;cursor:default}
+.panel-readonly button:not(.view-ok):not(.back-to-mine),.panel-readonly input,.panel-readonly select,.panel-readonly textarea{pointer-events:none;cursor:default}
+.op-card.down .op-content .op-ability-btn,.rule-tip,.weap-rule-tag--tip,.vantage-kw{pointer-events:auto;cursor:pointer}
 .panel-readonly .readonly-banner{pointer-events:auto}
 .panel-readonly button.view-ok{pointer-events:auto;cursor:pointer}
 .panel-readonly .ops-panel summary,.panel-readonly .ops-credit a{pointer-events:auto}
