@@ -2478,7 +2478,9 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
     setJoining(false);
   };
 
-  const modeToggle = (
+  const modeToggle = import.meta.env.MODE === "design" ? (
+    <p className="ops-note">Test mode · Local battles only. Online games and sharing are off.</p>
+  ) : (
     <div className="seg">
       <button className={"seg-btn" + (mode === "solo" ? " on" : "")} onClick={() => setMode("solo")}>Solo</button>
       <button className={"seg-btn" + (mode === "online" ? " on" : "")} onClick={() => setMode("online")}>Online</button>

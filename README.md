@@ -8,6 +8,14 @@ Team data (operatives, weapons, abilities, ploys, equipment) comes from [KTDash]
 
 ## Development
 
+### Try a layout locally
+
+Double-click **Open Firemark Test.cmd** on Windows or run `npm run design`. Keep that window open while testing. Visit [Firemark Test](http://127.0.0.1:5196/) on this computer. The test bar offers Original and Larger. Click Add samples in an empty preview to try Canoptek Circle and Raveners.
+
+The dedicated port keeps preview teams separate from GitHub Pages and the usual dev server. The design server substitutes an offline module for Firebase. Only local battles are available. Layout experiments live in `design/styles.css` and stay out of the production build.
+
+### Standard development
+
 ```
 npm install
 npm run dev      # local dev server

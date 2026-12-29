@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "design": "vite --config design/vite.config.js --mode design",
     "build": "vite build",
     "preview": "vite preview",
     "update-data": "node scripts/transform-data.cjs"
