@@ -12,6 +12,7 @@ import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, descri
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
 import { seasons, critOpById, resolveCritOp } from "./lib/seasons.js";
+import { ScoreToggle, OperativePicker } from "../design/BattleTools.jsx";
 import { checkTeamComposition, eligibleArchetypes } from "./lib/composition.js";
 import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
@@ -3404,6 +3405,8 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
   const [logOpen, setLogOpen] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
+  const [focusId, setFocusId] = useState(null);
+  const focused = side.ops.find(o => o.id === focusId) || side.ops[0];
   const [stratOpen, setStratOpen] = useState(false);
   const [ffOpen, setFfOpen] = useState(false);
   const diceOpen = diceState.open;
@@ -3422,7 +3425,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
     // Inventory is portalled outside the panel, but React still bubbles its clicks here.
     if (!event.currentTarget.contains(event.target)) return;
     if (event.target.closest(".rule-tip, .weap-rule-tag--tip, .vantage-kw")) return;
-    if (event.target.closest("button:not(.view-ok):not(.back-to-mine), input, select, textarea")) {
+    if (event.target.closest("button:not(.view-ok):not(.back-to-mine), input, select:not(.view-ok), textarea")) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -3446,6 +3449,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
 
       {/* Command + Kills + Victory */}
       <div className="resources">
+        {import.meta.env.MODE === "design" && <ScoreToggle total={score.total} pending={capturePoints.filter(Boolean).length} kills={sideKills(side)} />}
         <div className="res-block amber">
           <div className="res-lbl"><Zap size={14} /> Command Points</div>
           <Stepper value={side.cp} onChange={onCp} min={0} max={30} />
@@ -3699,6 +3703,11 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
 
       <div className="side-columns">
         <div className="side-col-ops">
+          {import.meta.env.MODE === "design" && focused && (
+            <OperativePicker ops={side.ops} active={focused} choose={setFocusId}
+              pinned={pinnedOpId} onPin={readOnly ? null : onPin} searching={searchQ.length >= 2}
+              status={o => opIsDown(o) ? "Down" : opStatus(o) === "expended" ? "Expended" : "Ready"} />
+          )}
           <div className="op-quicknav">
             {side.ops.map((o) => {
               const dead = opIsDown(o);
@@ -3729,7 +3738,8 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
               ...side.ops.filter(o => o.id !== pinnedOpId),
             ].map((o) => {
               return (
-                <div key={o.id} style={o.id === pinnedOpId ? { outline: "2px solid var(--amber)", borderRadius: 3 } : {}}>
+                <div key={o.id} data-focused={import.meta.env.MODE === "design" && o === focused ? "yes" : undefined}
+                  style={o.id === pinnedOpId ? { outline: "2px solid var(--amber)", borderRadius: 3 } : {}}>
                   <OperativeCard op={o}
                     cp={side.cp}
                     onCp={onCp}

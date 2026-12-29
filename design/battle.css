@@ -1,0 +1,161 @@
+.design-picker, .design-score { display: none }
+
+/* Scope every visual change to the comparison switch. */
+html[data-layout=larger] .board {
+  --accent: color-mix(in srgb, var(--amber) 70%, white);
+  --teal: #87dce9;
+  --red: #ff9586;
+  --green: #76e0ac;
+  --gold: #ffcf79;
+  --panel: #161e28;
+  --panel2: #202c39;
+  --line: #354455;
+  --line2: #506276;
+  font-variant-numeric: tabular-nums;
+
+  & :is(button,select) { touch-action: manipulation }
+  & button:focus-visible, & select:focus-visible { outline: 3px solid var(--teal); outline-offset: 1px }
+  & :is(.panel,.banner-row,.side-switch) { width: min(100%, 800px); margin-inline: auto }
+  & .banner-row { padding: 8px 10px }
+  & .banner-center { flex-direction: row; gap: 10px; min-width: 0 }
+  & .tp-heading { flex-direction: column; gap: 2px; align-items: center }
+  & .tp-heading .tp-label:last-child, & .phase-dot { display: none }
+  & .tp-label { font-size: 12px; letter-spacing: 1px; max-width: 64px }
+  & .tp-num { font-size: 30px; color: var(--accent) }
+  & .phase-row { min-width: 0; gap: 5px }
+  & .phase-side-btn { padding: 0; width: 44px; border-radius: 8px; color: var(--accent) }
+  & .phase-pill { min-width: 0; flex-direction: column; border-radius: 8px; gap: 2px; padding: 6px 2px }
+  & .phase-name { font-size: clamp(20px,6vw,30px); letter-spacing: .4px }
+  & .phase-next { font-size: 13px; text-transform: none; color: var(--muted); letter-spacing: 0 }
+  & .side-tab { color: var(--text); padding: 7px; gap: 3px; min-width: 136px; position: relative }
+  & .side-tab-name { color: var(--text); font-size: 19px; overflow-wrap: anywhere }
+  & .side-tab-stats { color: var(--text); font-size: 16px }
+  & .side-tab-stats svg { color: var(--accent); width: 16px; height: 16px }
+  & .side-tab-turn { color: #08121c; background: color-mix(in srgb, var(--team) 65%, white) }
+  & .side-tab-ops, & .side-head-name, & .side-head .ally-dot { display: none }
+  & .side-head { margin: 0 0 8px; border: 0; padding: 0 }
+  & .side-head-team { margin: 0; color: var(--accent); font: 700 17px var(--display); letter-spacing: 1.4px }
+  & .resources { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px }
+  & .resources > * { min-width: 0; border-radius: 7px }
+  & .resources > .res-block:first-of-type {
+    grid-column: span 3; flex-direction: row; justify-content: space-evenly; padding: 4px; align-items: center;
+  }
+  & .res-lbl { font-size: 16px; letter-spacing: .3px; color: var(--text) }
+  & .reroll-btn { flex-direction: row; padding: 3px; font-size: 14px; letter-spacing: 0; color: var(--accent) }
+  & .design-score {
+    display: flex; align-items: center; gap: 8px; grid-column: 1/-1; min-height: 44px;
+    font: 500 15px var(--body); background: var(--panel); color: var(--muted);
+    padding: 7px 10px; border: 1px solid var(--line2); cursor: pointer; flex-wrap: wrap;
+  }
+  & .design-score b { color: var(--text); margin-right: auto }
+  & .design-score strong { color: var(--accent) }
+  & .design-score[aria-expanded=true] svg:last-child { transform: rotate(180deg) }
+  & .resources:has(.design-score[aria-expanded=false]) :is(.kills-combo,.capture-block,.res-block:has(.vp-total)) { display: none }
+  & .resources :is(.kills-combo,.capture-block,.res-block:has(.vp-total)) { grid-column: 1/-1; order: 0 }
+  & .resources .kills-combo { order: 0 }
+  & .capture-num { color: var(--text) }
+  & .capture-pip.on .capture-num { color: #0d1721 }
+  & .resources .rules-inline-btn {
+    justify-content: center; align-items: center; font-size: 15px; gap: 4px;
+    border-color: var(--line); padding: 6px 2px; color: var(--accent);
+  }
+  & .rules-inline-btn span { font-size: 15px; letter-spacing: 0; color: var(--text); text-transform: none }
+  & .rules-inline-btn svg { width: 21px; height: 21px }
+  & .rules-inline-btn.on { border-color: var(--accent) }
+  & .ploy-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border: 0 }
+  & .ploy-bar-section { border: 1px solid var(--line); border-radius: 7px; min-width: 0 }
+  & .ploy-bar-section:has(.ploy-bar-body) { grid-column: 1/-1 }
+  & .ploy-bar-toggle { font-size: 16px; text-transform: none; letter-spacing: .2px; min-height: 44px; padding: 7px 9px }
+
+  & .design-picker {
+    position: sticky; top: 0; z-index: 11; background: var(--bg);
+    display: grid; grid-template-columns: 44px minmax(0,1fr) 44px 44px; padding: 8px 0 4px; gap: 5px;
+  }
+  & .design-picker :is(button,select) {
+    min-width: 0; min-height: 44px; border-radius: 7px; font: 600 16px var(--display);
+    background: var(--panel2); border: 1px solid var(--line2); color: var(--text); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  & .design-picker select { display: block; padding: 0 6px; color: var(--accent); text-overflow: ellipsis }
+  & .design-picker-meta { display: flex; grid-column: 1/-1; align-items: center; gap: 6px }
+  & .design-picker-meta span { margin-right: auto; font: 600 14px var(--body); color: var(--muted) }
+  & .design-picker-meta button { padding: 0 9px; background: var(--bg); border-color: var(--line); min-height: 44px }
+  & [data-state="Ready"] { color: var(--green) }
+  & [data-state="Expended"] { color: var(--gold) }
+  & [data-state="Down"] { color: var(--red) }
+  & .design-picker-meta { flex-wrap: wrap }
+  & .design-picker button:disabled { opacity: .5 }
+  & .design-picker-meta button[aria-pressed=true] { background: var(--accent); color: #09131d }
+  & .design-picker[data-list=false] ~ .op-grid > :not([data-focused=yes]), & .op-quicknav { display: none }
+  & .op-card { padding: 12px; border-radius: 10px; border-left: 4px solid var(--green); opacity: 1 }
+  & .op-card.expended { border-left-color: var(--gold) }
+  & .op-card.injured { border-left-color: var(--red) }
+  & .op-card.down { border-left-color: #98a7ba }
+  & .op-card.down .w-count { color: #ffada0 !important }
+  & .op-card.expended :is(.op-name,.op-role,.action-btns,.op-weapons,.op-abilities) { opacity: 1 }
+  & .op-name { overflow-wrap: anywhere; font-size: 25px; line-height: 1.15 }
+  & .op-role:empty, & .expended-badge, & .order-sep { display: none }
+  & .status-btns { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 5px; margin: 12px 0 }
+  & .status-btn {
+    grid-column: span 2; justify-content: center; font-size: 16px; font-weight: 600; min-height: 44px;
+    padding: 4px 0; text-transform: none; border-radius: 6px; letter-spacing: 0;
+  }
+  & .status-btn:nth-last-child(-n+2) { grid-column: span 3 }
+  & .status-btn.on { font-weight: 700; color: #0b141c }
+  & .status-btn.on::before { content: "✓"; font: bold 14px system-ui }
+  & .status-btn.expended.on { background: var(--gold) }
+  & .status-btn.unalived.on { background: #c4cdd9 }
+  & .status-btn.order-conceal.on { background: var(--teal) }
+  & .status-btn.order-engage.on { background: var(--accent) }
+  & .op-stats { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 5px }
+  & .op-stats > span {
+    flex-direction: column-reverse; align-items: center; justify-content: center;
+    background: #0c131b; padding: 6px 2px; border-radius: 7px; min-width: 0;
+  }
+  & .op-stats > span:first-child { display: grid !important; grid-template-columns: 44px 1fr 44px; text-align: center }
+  & .op-stats .stat-lbl { grid-column: 1/-1; grid-row: 1; align-self: center; justify-content: center; color: var(--muted); margin: 0; font-size: 13px }
+  & .op-stats .stat-val { justify-content: center; font: 700 22px var(--mono); gap: 0 }
+  & .op-stats .stat-icon, & .op-stats .ap-lost { display: none }
+  & .op-stats .pen { font-size: 15px; color: var(--red) }
+  & :is(.w-btn,.apl-adj-btn,.step-btn,.ability-use-btn,.vp-adj-btn) {
+    width: 44px; height: 44px; justify-content: center; align-items: center; border-radius: 6px; color: var(--text);
+  }
+  & :is(.apl-adj-btn,.step-btn,.w-btn) svg { width: 20px; height: 20px }
+  & .apl-effects { margin: 6px 0 }
+  & .apl-effect-add { padding: 7px; min-height: 40px; font-size: 15px }
+  & .vantage-btns { flex-direction: row; flex-wrap: wrap; gap: 6px }
+  & .vantage-btn { font-size: 14px; letter-spacing: 0; text-transform: none; border-radius: 6px }
+  & .action-btns { display: flex; flex-wrap: wrap; gap: 5px }
+  & .action-btn { flex: 1 0 auto; min-height: 44px; font-size: 16px; padding: 5px 8px; text-transform: none; border-radius: 6px }
+  & .action-btn.used { text-decoration: line-through; color: #ffbbae }
+  & .action-btn:disabled { opacity: .65 }
+  & .pip { height: 30px; border-radius: 3px }
+  & .w-count { font-size: 18px; text-align: center }
+
+  & .op-weapons { gap: 9px; padding-top: 12px }
+  & .op-weap { padding: 10px; gap: 8px; border-radius: 8px; background: #0c131b }
+  & .weap-top { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px }
+  & .ow-name { grid-area: 1/1; font: 700 20px/1.2 var(--display); overflow-wrap: anywhere }
+  & .weap-rc-badge { grid-area: 1/2; flex-direction: row; gap: 4px; width: auto }
+  & .weap-rc-lbl { font-size: 13px }
+  & .weap-stats { display: grid; grid-column: 1/-1; grid-template-columns: repeat(3,1fr); gap: 0; background: var(--panel2); border-radius: 6px }
+  & .weap-stat-col { flex-direction: column-reverse; padding: 7px 0; gap: 5px }
+  & .weap-stat-col + span + .weap-stat-col { border-left: 1px solid var(--line2) }
+  & .weap-stat-lbl { font: 600 13px var(--body); color: var(--muted); letter-spacing: 1px }
+  & .weap-stat-val { font: 700 22px/1.15 var(--mono); color: var(--text) }
+  & .weap-stat-col:last-child .weap-stat-val { color: var(--gold) }
+  & .weap-sep { display: none }
+  & .weap-rules { padding: 0; gap: 6px }
+  & .weap-rule-tag { font-size: 15px; border-radius: 6px; overflow-wrap: anywhere; max-width: 100% }
+  & .op-ability-btn { min-height: 48px; font-size: 19px; justify-content: space-between }
+  & .op-ability-body { padding: 8px; color: var(--muted) }
+  & .ability-name-btn { color: var(--accent) }
+  & .ability-use-btn.used { color: #151820 }
+  & .ability-use-btn:not(.used)::after { content: "Use"; color: var(--text); font: 600 16px var(--display) }
+  & .op-ability-item { border-bottom: 1px solid var(--line) }
+  & .op-user-notes-btn { min-height: 44px }
+}
+@media (max-width: 370px) {
+  html[data-layout=larger] .board .design-picker-meta span { font-size: 12px }
+  html[data-layout=larger] .board .design-picker-meta button { padding: 0 6px }
+}
