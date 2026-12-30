@@ -10,9 +10,11 @@ Team data (operatives, weapons, abilities, ploys, equipment) comes from [KTDash]
 
 ### Try a layout locally
 
-Double-click **Open Firemark Test.cmd** on Windows or run `npm run design`. Keep that window open while testing. Visit [Firemark Test](http://127.0.0.1:5196/) on this computer. The test bar offers Original and Larger. Click Add samples in an empty preview to try Canoptek Circle and Raveners.
+Double-click **Open Firemark Test.cmd** on Windows or run `npm run design`. Keep that window open while testing. Visit [Firemark Test](http://127.0.0.1:5196/) on this computer. Click Add samples in an empty preview to try Canoptek Circle and Raveners. Open [layout comparison](http://127.0.0.1:5196/#compare) in a fresh tab to try Original and Larger.
 
-The dedicated port keeps preview teams separate from GitHub Pages and the usual dev server. The design server substitutes an offline module for Firebase. Only local battles are available. Layout experiments live in `design/styles.css` and stay out of the production build.
+The dedicated port keeps preview teams separate from GitHub Pages and the usual dev server. The design server substitutes an offline module for Firebase. Only local battles are available. The live app and test app share Design G. The test bar, sample teams and offline settings load only through `design/start.js`.
+
+The Git tag [archive/pre-design-g](https://github.com/crepracon/KillTeamFiremark/tree/archive/pre-design-g) preserves the last release with the original layout. It contains the app source and its bundled rules. Keep separate backups of your personal teams.
 
 ### Standard development
 

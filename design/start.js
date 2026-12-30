@@ -1,6 +1,4 @@
-import "./styles.css";
-import "./battle.css";
-import "./scan.css";
+import "./preview.css";
 import { get, update } from "idb-keyval";
 import library from "../src/data/kt24_teams.json";
 import rules from "../src/data/kt_composition_rules.json";

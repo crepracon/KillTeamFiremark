@@ -1,4 +1,4 @@
-/* Loaded only by the offline design entry. */
+/* Firemark's main layout. The preview can still display the old layout. */
 html[data-scan] {
   --bg:#10161c; --bg2:#141d25; --panel:#1b252e; --panel2:#253540;
   --line:#36424c; --line2:#50616e; --text:#f6f7f8; --muted:#b6c2cd; --muted2:#aabac8;
@@ -14,11 +14,8 @@ html[data-scan] {
   }
   --display:system-ui,sans-serif; --body:var(--display); --mono:var(--display);
   font-variant-numeric:tabular-nums;
-  & #design-bar { height:32px; background:var(--bg); border:0; color:var(--amber); font-size:13px }
-  & #design-bar button { height:30px; color:var(--teal) }
-  & #design-bar .scan-turn { display:flex; align-items:center; gap:7px; color:var(--text); font-size:15px; margin-right:6px }
-  & #design-bar .scan-turn b { color:var(--amber); font-size:21px }
-  & #design-bar:has(.scan-turn) #samples { display:none }
+  & .topbar .scan-turn { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:15px; font-weight:650; margin-left:12px }
+  & .topbar .scan-turn b { color:var(--amber); font-size:24px }
   & .app .board .tp-heading { display:none }
   & .app .board .phase-pill:has(.phase-turn) {
     display:grid; grid-template-columns:auto auto; column-gap:clamp(6px,2vw,14px);
@@ -31,11 +28,27 @@ html[data-scan] {
   }
   & .phase-turn b { font-size:clamp(32px,9vw,44px); line-height:1 }
   & .app .board .phase-turn ~ .phase-name { font-size:clamp(18px,6vw,30px); letter-spacing:0 }
-  & .app { top:32px }
+  & .app { top:env(safe-area-inset-top, 0px) }
+  & .app .readonly-banner { margin:0; flex-wrap:wrap; justify-content:space-between }
+  & .app .game-code-banner { flex-wrap:wrap; gap:8px; justify-content:space-between }
+  & .app .mp-copy { min-height:40px; border-radius:8px; font-size:14px }
+  & .app .turn-bar button { min-height:44px; border-radius:8px }
+  & .app .turn-btn { padding:6px 8px; text-transform:none; letter-spacing:0 }
+  & .app .turn-order-btn { width:42px }
+  & .app .turn-bar.mine .turn-mid {
+    color:var(--bg); background:color-mix(in srgb,var(--team) 62%,white); box-shadow:none
+  }
+  & .app .turn-bar.mine .turn-sub { color:inherit }
+  @media(max-width:370px) {
+    & .app .turn-bar { gap:4px; padding-inline:5px }
+    & .app .turn-btn { font-size:15px; padding-inline:6px }
+    & .app .turn-btn svg { display:none }
+    & .app .turn-name { font-size:15px }
+  }
   & .app-scroll { overflow-anchor:none; scroll-padding-top:54px }
   & .topbar { padding:4px 12px 8px; background:var(--bg); border:0 }
   & .topbar-brand { position:static; transform:none; margin-right:12px }
-  & .topbar-search { flex:1; max-width:620px; margin:auto }
+  & .topbar-search { flex:1; min-width:0; max-width:620px; margin:auto }
   & :is(.inp,.search-input,.ghost-input,textarea,select) { font: 16px var(--body); border-radius:9px; min-width:0 }
   & :is(.app button,.app a) { touch-action:manipulation }
   & .tabbar { padding-bottom:env(safe-area-inset-bottom); border-top:1px solid var(--line) }

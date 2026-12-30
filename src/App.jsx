@@ -14,7 +14,6 @@ import libraryTeams from "./data/kt24_teams.json";
 import { seasons, critOpById, resolveCritOp } from "./lib/seasons.js";
 import { ScoreToggle, OperativePicker } from "../design/BattleTools.jsx";
 import { ScanTabs, ScanSummary } from "../design/Scan.jsx";
-const scan = import.meta.env.MODE === "design" && document.documentElement.hasAttribute("data-scan");
 import { checkTeamComposition, eligibleArchetypes } from "./lib/composition.js";
 import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
@@ -25,6 +24,8 @@ import {
   isCarried, carriedWeapons, weaponKey, findLibraryOperative, compareWithDatacard,
   defaultLoadout, libraryRoster,
 } from "./lib/loadout.js";
+
+const scan = import.meta.env.MODE !== "design" || document.documentElement.hasAttribute("data-scan");
 import {
   getTurnOrder, getTurnPos, currentSideIdx, previousSideIdx, moveItem, turnPosAfterReorder, turnOrderWithout,
 } from "./lib/turns.js";
@@ -136,6 +137,7 @@ function cloneTeamFresh(team) {
 // (e.g. "/firemark.png") still resolve when the app is hosted on a
 // sub-path, like a GitHub Pages project site.
 const withBase = (path) => import.meta.env.BASE_URL + path.replace(/^\//, "");
+const gameLink = (id) => new URL("?game=" + encodeURIComponent(id), window.location.href).href;
 
 const MOD_RX = /([+-]\d+(?:\s*(?:CP|AP|VP|Damage|Wound|Attack|Move|Save|inch)s?)?|\b\d+D\d+|\bD\d+\b|\b[3-6]\+|\b\d+\s*(?:CP|AP|VP)\b|(?:Piercing|Lethal|Blast|Torrent|Devastating|Sustained|Grav)\s+\d+["+]?|\b(?:Heavy|Ceaseless|Balanced|Rending|Stun|Silent|Brutal|Fusillade|Indirect|Limited|Relentless|Psychic|Seek|Reroll|Explosive|No Cover)\b|\[\d+AP\]|\[Free\]|\b\d+"|\bin the first turning point\b|\bmarkers? up to\b|\bone player\b)/gi;
 const CAPS_RX = /\b[A-Z]{3,}(?:\s+[A-Z]{2,})*\b/g;
@@ -579,7 +581,7 @@ function Modal({ title, onClose, children, wide }) {
       <div className={"modal" + (wide ? " modal-wide" : "")} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="close"><X size={18} /></button>
+          <button className="icon-btn view-ok" onClick={onClose} aria-label="close"><X size={18} /></button>
         </div>
         <div className="modal-body">{children}</div>
       </div>
@@ -1035,7 +1037,7 @@ function TeamRulesLink({ team, iconOnly = false, block = false }) {
     <>
       <button
         type="button"
-        className={block ? "res-block rules-inline-btn" : iconOnly ? "icon-btn" : "btn btn-amber"}
+        className={block ? "res-block rules-inline-btn view-ok" : iconOnly ? "icon-btn view-ok" : "btn btn-amber view-ok"}
         onClick={() => setOpen(true)}
         aria-label="View team rules"
         title="View team rules"
@@ -1683,7 +1685,7 @@ const TP_PHASES = [
 function AccordionItem({ title, isOpen, onToggle, children }) {
   return (
     <div className="acc-item">
-      <button className={"acc-head" + (isOpen ? " open" : "")} onClick={onToggle}>
+      <button className={"acc-head view-ok" + (isOpen ? " open" : "")} onClick={onToggle}>
         <span>{title}</span>
         <ChevronRight size={16} className={"acc-chevron" + (isOpen ? " open" : "")} />
       </button>
@@ -1935,7 +1937,7 @@ function TeamRulesList() {
   return (
     <div>
       <input
-        className="inp lib-search"
+        className="inp lib-search view-ok"
         placeholder="Search by name or faction…"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -2217,7 +2219,7 @@ function ClaimSide({ game, gameId, playerId, setGameId, setGame }) {
         <div className="game-code-banner">
           <span className="muted-label">Game code</span>
           <strong className="game-code-text">{gameId}</strong>
-          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(`${window.location.origin}?game=${gameId}`)}>
+          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(gameLink(gameId))}>
             <Copy size={14} /> Copy link
           </button>
         </div>
@@ -2302,7 +2304,7 @@ function LobbyScreen({ game, gameId, playerId, isHost, setGameId, setGame }) {
         <div className="game-code-banner">
           <span className="muted-label">Game code</span>
           <strong className="game-code-text">{gameId}</strong>
-          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(`${window.location.origin}?game=${gameId}`)}>
+          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(gameLink(gameId))}>
             <Copy size={14} /> Copy link
           </button>
         </div>
@@ -2976,7 +2978,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
 
   return (
     <div className="board">
-      {scan && createPortal(
+      {import.meta.env.MODE === "design" && scan && createPortal(
         <span className="scan-turn" aria-live="polite">Turning Point <b>{game.tp}</b></span>,
         document.getElementById("design-bar")
       )}
@@ -3025,7 +3027,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
       {gameId && (
         <div className="mp-banner">
           <span className="mp-code">{gameId}</span>
-          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(`${window.location.origin}?game=${gameId}`)}>
+          <button className="mp-copy" onClick={() => navigator.clipboard.writeText(gameLink(gameId))}>
             <Copy size={13} /> Copy link
           </button>
         </div>
@@ -3437,7 +3439,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
     // Inventory is portalled outside the panel, but React still bubbles its clicks here.
     if (!event.currentTarget.contains(event.target)) return;
     if (event.target.closest(".rule-tip, .weap-rule-tag--tip, .vantage-kw")) return;
-    if (event.target.closest("button:not(.view-ok):not(.back-to-mine), input, select:not(.view-ok), textarea")) {
+    if (event.target.closest("button:not(.view-ok):not(.back-to-mine), input:not(.view-ok), select:not(.view-ok), textarea")) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -3447,13 +3449,13 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
       {side.ops.map((o) => {
         const dead = opIsDown(o);
         const pinned = scan ? focused === o : pinnedOpId === o.id;
-        // Compute short label: last 2 words of base + number if siblings exist
+        // Keep explicit numbers even when this is the only copy in the squad.
         const numMatch = o.name.match(/^(.*?)\s+(\d+)$/);
         const base = numMatch ? numMatch[1] : o.name;
         const trailingNum = numMatch ? numMatch[2] : null;
         const shortBase = base.split(" ").slice(-2).join(" ");
         const siblings = side.ops.filter(x => x.name.replace(/\s+\d+$/, "") === base);
-        const label = siblings.length > 1
+        const label = trailingNum || siblings.length > 1
           ? `${shortBase} ${trailingNum || "1"}`
           : shortBase;
         return (
@@ -3511,7 +3513,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
       </div>}
       {scan && page === "Rules" && <RulesView />}
       <div className="resources">
-        {import.meta.env.MODE === "design" && <ScoreToggle total={score.total} pending={capturePoints.filter(Boolean).length} kills={sideKills(side)} />}
+        <ScoreToggle total={score.total} pending={capturePoints.filter(Boolean).length} kills={sideKills(side)} />
         <div className="res-block amber">
           <div className="res-lbl"><Zap size={14} /> Command Points</div>
           <Stepper value={side.cp} onChange={onCp} min={0} max={30} />
@@ -4625,6 +4627,9 @@ export default function App() {
             </button>
           )}
         </div>
+        {import.meta.env.MODE !== "design" && view === "play" && game?.tp && game.status !== "lobby" ? (
+          <span className="scan-turn" aria-live="polite" title="Turning Point">TP <b>{game.tp}</b></span>
+        ) : null}
       </header>
       <div className="app-scroll">
         {onlineError && (
@@ -5560,7 +5565,7 @@ select.inp{appearance:none}
 .claim-card-name{font-family:var(--display);font-weight:700;font-size:20px;color:var(--text)}
 .claim-card-team{font-size:15px;color:var(--muted)}
 .readonly-banner{display:flex;align-items:center;gap:7px;padding:6px 12px;background:rgba(255,255,255,.04);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);margin:-16px -16px 12px}
-.panel-readonly button:not(.view-ok):not(.back-to-mine),.panel-readonly input,.panel-readonly select,.panel-readonly textarea{pointer-events:none;cursor:default}
+.panel-readonly button:not(.view-ok):not(.back-to-mine),.panel-readonly input:not(.view-ok),.panel-readonly select,.panel-readonly textarea{pointer-events:none;cursor:default}
 .op-card.down .op-content .op-ability-btn,.rule-tip,.weap-rule-tag--tip,.vantage-kw{pointer-events:auto;cursor:pointer}
 .panel-readonly .readonly-banner{pointer-events:auto}
 .panel-readonly button.view-ok{pointer-events:auto;cursor:pointer}
