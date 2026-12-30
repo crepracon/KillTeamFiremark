@@ -103,8 +103,8 @@ html[data-scan] {
     & .panel[data-page=Squad] .resources .rules-inline-btn:not(.dice-toggle),
     & .resources > [hidden] { display:none }
     & .panel[data-page=Squad] { display:flex; flex-direction:column }
-    & .panel[data-page=Squad] .resources { order:1; margin-top:12px; grid-template-columns:repeat(2,minmax(0,1fr)) }
-    & .panel[data-page=Squad] .dice-panel { order:2; width:100%; border-radius:12px }
+    & .panel[data-page=Squad] .resources { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    & .panel[data-page=Squad] .dice-panel { width:100%; border-radius:12px; margin:0 auto 8px }
     & .panel[data-page=Squad] :is(.reroll-btn,.dice-toggle) {
       display:flex; flex-direction:row; align-items:center; justify-content:center;
       gap:8px; min-height:48px; border-radius:10px; font:600 16px var(--body); text-transform:none
@@ -120,7 +120,13 @@ html[data-scan] {
     & .op-card :is(.op-name,.op-role:empty), & [data-open=false] :is(.op-id,.op-content),
     & .op-card:not([data-tool=actions]) :is(.op-id,.action-btns),
     & .op-card:not([data-tool=wounds]) :is(.wound-row,.w-count) { display:none }
-    & .scan-summary { scroll-margin-top:6px }
+    & .scan-summary {
+      --muted:#dce6ef; --amber:#ffbd80; --red:#ffb1a9;
+      margin:0 -14px; padding:2px 14px 12px; border-radius:14px 14px 0 0;
+      background:#354e60; box-shadow:inset 3px 0 var(--amber);
+    }
+    & .op-card[data-open=false] { padding-bottom:0 }
+    & .op-card[data-open=false] .scan-summary { border-radius:14px }
     & .scan-summary button { border:none; font:inherit; color:inherit; background:none; cursor:pointer }
     & .scan-summary .scan-name { width:100%; display:flex; min-height:51px; align-items:center; text-align:left; gap:7px; font-size:20px }
     & .scan-name strong { overflow-wrap:anywhere; letter-spacing:-.45px; padding:9px 0; line-height:1.18 }
@@ -137,6 +143,12 @@ html[data-scan] {
     & .scan-controls button:first-child { flex:1 }
     & .scan-controls svg { color:var(--amber) }
     & :is(.action-btns,.wound-row) { margin:10px 0 }
+    & .vantage-btns { width:100%; gap:8px }
+    & .vantage-btns .vantage-btn {
+      flex:1 0 128px; min-height:54px; justify-content:center; gap:6px;
+      font-size:16px; padding:4px; border-radius:10px
+    }
+    & .vantage-btn svg { width:30px; height:30px; flex:none }
     & .op-weapons { gap:6px; padding-top:9px }
     & .scan-columns, & .op-abilities::before { color:var(--muted); font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.6px }
     & .scan-columns { display:grid; grid-template-columns:1fr 15% 15% 18%; text-align:center }
