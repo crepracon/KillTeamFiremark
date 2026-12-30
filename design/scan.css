@@ -115,8 +115,15 @@ html[data-scan] {
     & .panel[data-page=More] .resources > :is(.design-score,.res-block:not(.rules-inline-btn),.reroll-btn,.dice-toggle),
     & .panel[data-page=Squad] .resources .rules-inline-btn:not(.dice-toggle),
     & .resources > [hidden] { display:none }
-    & .panel[data-page=Squad] { display:flex; flex-direction:column }
-    & .panel[data-page=Squad] .dice-panel { width:100%; border-radius:12px; margin:0 auto 8px }
+    & .panel[data-page=Squad] {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+      & > * { grid-column:1/-1; min-width:0 }
+      & .resources { display:contents }
+      & .dice-panel { width:100%; border-radius:12px; margin:0 auto }
+      /* Expand scoring below both the Dice button and any open roll. */
+      & .resources > :is(.kills-combo,.capture-block,.res-block:has(.vp-total)) { order:1 }
+      & .side-columns { order:2 }
+    }
     & .panel[data-page=Squad] :is(.reroll-btn,.dice-toggle) {
       display:flex; flex-direction:row; align-items:center; justify-content:center;
       gap:8px; min-height:48px; border-radius:10px; font:600 16px var(--body); text-transform:none
