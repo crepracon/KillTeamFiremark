@@ -3,6 +3,15 @@ html[data-scan] {
   --bg:#10161c; --bg2:#141d25; --panel:#1b252e; --panel2:#253540;
   --line:#36424c; --line2:#50616e; --text:#f6f7f8; --muted:#b6c2cd; --muted2:#aabac8;
   --amber:#ffad66; --teal:#7ce4c7; --green:#7ce4c7; --red:#ff9389; --gold:#ffc37e;
+  /* GameBoard sets the viewed player's colour on the root. */
+  --player:var(--amber);
+  & body:has(.board) {
+    --amber:color-mix(in srgb,var(--player) 62%,white);
+    --gold:var(--amber);
+    --teal:color-mix(in srgb,var(--player) 44%,white);
+    --panel:color-mix(in srgb,var(--player) 8%,#131d26);
+    --panel2:color-mix(in srgb,var(--player) 14%,#18232e);
+  }
   --display:system-ui,sans-serif; --body:var(--display); --mono:var(--display);
   font-variant-numeric:tabular-nums;
   & #design-bar { height:32px; background:var(--bg); border:0; color:var(--amber); font-size:13px }
@@ -70,7 +79,9 @@ html[data-scan] {
     color:var(--amber); border-bottom-color:currentColor
   }
   & .app .board {
-    --amber:#ffad66; --panel:#1b252e; --panel2:#253540; --teal:#7ce4c7; --accent:var(--amber); --green:var(--teal); --gold:var(--amber);
+    --panel:inherit; --panel2:inherit; --teal:inherit; --accent:var(--amber); --green:#7ce4c7; --gold:var(--amber);
+    --line:color-mix(in srgb,var(--player) 22%,#26313a);
+    --line2:color-mix(in srgb,var(--player) 32%,#36414b);
     & .scan-team { font:600 14px var(--body); text-transform:none; color:var(--text); overflow-wrap:anywhere; white-space:normal }
     & .side-tab-ready { font:500 13px var(--body) }
     & .op-stats { display:block }
@@ -121,9 +132,9 @@ html[data-scan] {
     & .op-card:not([data-tool=actions]) :is(.op-id,.action-btns),
     & .op-card:not([data-tool=wounds]) :is(.wound-row,.w-count) { display:none }
     & .scan-summary {
-      --muted:#dce6ef; --amber:#ffbd80; --red:#ffb1a9;
+      --muted:#ecf1f5; --amber:color-mix(in srgb,var(--player) 43%,white); --red:#ffb1a9;
       margin:0 -14px; padding:2px 14px 12px; border-radius:14px 14px 0 0;
-      background:#354e60; box-shadow:inset 3px 0 var(--amber);
+      background:color-mix(in srgb,var(--player) 30%,#192632); box-shadow:inset 3px 0 var(--amber);
     }
     & .op-card[data-open=false] { padding-bottom:0 }
     & .op-card[data-open=false] .scan-summary { border-radius:14px }
@@ -131,7 +142,7 @@ html[data-scan] {
     & .scan-summary .scan-name { width:100%; display:flex; min-height:51px; align-items:center; text-align:left; gap:7px; font-size:20px }
     & .scan-name strong { overflow-wrap:anywhere; letter-spacing:-.45px; padding:9px 0; line-height:1.18 }
     & .scan-name span { margin-left:auto; color:var(--muted); font-size:14px; font-weight:600 }
-    & .scan-name [data-status=Ready] { color:var(--teal) }
+    & .scan-name [data-status=Ready] { color:var(--green) }
     & .scan-name :is([data-status=Down],[data-status=Injured]) { color:var(--red) }
     & .scan-stats { display:grid; grid-template-columns:1fr 1fr 1fr 1.25fr; text-align:center; font-size:14px; color:var(--muted) }
     & .scan-stats b { display:block; color:var(--amber); font-size:23px; line-height:1.25 }
@@ -139,7 +150,7 @@ html[data-scan] {
     & .scan-stats button b { text-decoration:underline dotted 1px; text-underline-offset:4px }
     & .scan-summary .scan-state { color:var(--muted); font-size:14px; text-transform:capitalize; min-height:34px }
     & .scan-controls { display:flex; gap:7px; pointer-events:auto }
-    & .scan-controls button { padding:0 10px; display:flex; justify-content:center; align-items:center; gap:6px; background:#30434f; border:none; border-radius:10px; color:white; font:600 16px var(--body); min-height:46px; cursor:pointer }
+    & .scan-controls button { padding:0 10px; display:flex; justify-content:center; align-items:center; gap:6px; background:color-mix(in srgb,var(--player) 24%,#1b2530); border:none; border-radius:10px; color:white; font:600 16px var(--body); min-height:46px; cursor:pointer }
     & .scan-controls button:first-child { flex:1 }
     & .scan-controls svg { color:var(--amber) }
     & :is(.action-btns,.wound-row) { margin:10px 0 }
