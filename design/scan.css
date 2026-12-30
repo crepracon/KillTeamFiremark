@@ -110,18 +110,19 @@ html[data-scan] {
     & .panel:not([data-page=Squad]) .side-columns,
     & .panel:not([data-page=Ploys]) .ploy-bars,
     & .panel:not([data-page=More]) :is(.ops-panel,.side-notes-input,.log-inline-panel),
-    & .panel:not([data-page=More],[data-page=Squad]) :is(.resources,.dice-panel),
+    & .panel:not([data-page=More],[data-page=Squad]) .resources,
+    & .panel:not([data-page=Squad]) .dice-panel,
+    & .panel[data-page=More] .resources > :is(.design-score,.res-block:not(.rules-inline-btn),.reroll-btn,.dice-toggle),
     & .panel[data-page=Squad] .resources .rules-inline-btn:not(.dice-toggle),
     & .resources > [hidden] { display:none }
     & .panel[data-page=Squad] { display:flex; flex-direction:column }
-    & .panel[data-page=Squad] .resources { grid-template-columns:repeat(2,minmax(0,1fr)) }
     & .panel[data-page=Squad] .dice-panel { width:100%; border-radius:12px; margin:0 auto 8px }
     & .panel[data-page=Squad] :is(.reroll-btn,.dice-toggle) {
       display:flex; flex-direction:row; align-items:center; justify-content:center;
       gap:8px; min-height:48px; border-radius:10px; font:600 16px var(--body); text-transform:none
     }
     & .panel[data-page=Squad] .design-score { border-radius:10px }
-    & .resources { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    & .resources { grid-template-columns:repeat(2,minmax(0,1fr)) }
     & .resources > .res-block:first-of-type { grid-column:span 2; flex-wrap:wrap }
     & .rules-inline-btn { grid-column:auto; min-height:62px }
     & .resources .rules-inline-btn span { font-size:14px }
