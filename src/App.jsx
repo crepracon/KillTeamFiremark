@@ -2976,6 +2976,10 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
 
   return (
     <div className="board">
+      {scan && createPortal(
+        <span className="scan-turn" aria-live="polite">Turning Point <b>{game.tp}</b></span>,
+        document.getElementById("design-bar")
+      )}
       <header className="banner">
         <div className="banner-stripes" />
         <div className="banner-row">
@@ -3408,7 +3412,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
   const [logOpen, setLogOpen] = useState(false);
   const [opsOpen, setOpsOpen] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
-  const [focusId, setFocusId] = useState(null);
+  const [focusId, setFocusId] = useState(scan ? pinnedOpId : null);
   const [page, setPage] = useState("Squad");
   const focused = side.ops.find(o => o.id === focusId) || side.ops[0];
   const [stratOpen, setStratOpen] = useState(false);
@@ -3434,6 +3438,50 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
       event.stopPropagation();
     }
   };
+  const shortcuts = (
+    <div className="op-quicknav" role="group" aria-label="Operatives">
+      {side.ops.map((o) => {
+        const dead = opIsDown(o);
+        const pinned = pinnedOpId === o.id;
+        // Compute short label: last 2 words of base + number if siblings exist
+        const numMatch = o.name.match(/^(.*?)\s+(\d+)$/);
+        const base = numMatch ? numMatch[1] : o.name;
+        const trailingNum = numMatch ? numMatch[2] : null;
+        const shortBase = base.split(" ").slice(-2).join(" ");
+        const siblings = side.ops.filter(x => x.name.replace(/\s+\d+$/, "") === base);
+        const label = siblings.length > 1
+          ? `${shortBase} ${trailingNum || "1"}`
+          : shortBase;
+        return (
+          <button
+            key={o.id}
+            title={o.name}
+            aria-pressed={pinned}
+            className={"op-qn-btn" + (scan ? " view-ok" : "") + (dead ? " dead" : opStatus(o) === "expended" ? " expended" : "") + (pinned ? " pinned" : "")}
+            onClick={event => {
+              onPin(pinned ? null : o.id);
+              if (!scan) return;
+              setFocusId(o.id);
+              setPage("Squad");
+              const button = event.currentTarget;
+              const panel = button.closest(".panel");
+              requestAnimationFrame(() => {
+                if (!panel.isConnected) return;
+                const scroller = panel.closest(".app-scroll");
+                const offset = panel.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+                if (offset < 0) scroller.scrollBy(0, offset);
+                const strip = button.parentElement;
+                strip.scrollLeft += button.getBoundingClientRect().left - strip.getBoundingClientRect().left
+                  + (button.offsetWidth - strip.clientWidth) / 2;
+              });
+            }}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
   return (
     <div data-page={scan ? page : undefined} className={"panel" + (readOnly ? " panel-readonly" : "")}
       onClickCapture={readOnly ? guardReadOnly : undefined}>
@@ -3452,7 +3500,10 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
       </div>
 
       {/* Command + Kills + Victory */}
-      {scan && <ScanTabs page={page} inventory={() => setInvOpen(true)} choose={setPage} />}
+      {scan && <div className="scan-navigation">
+        {shortcuts}
+        <ScanTabs page={page} inventory={() => setInvOpen(true)} choose={setPage} />
+      </div>}
       {scan && page === "Rules" && <RulesView />}
       <div className="resources">
         {import.meta.env.MODE === "design" && <ScoreToggle total={score.total} pending={capturePoints.filter(Boolean).length} kills={sideKills(side)} />}
@@ -3715,30 +3766,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
               pinned={pinnedOpId} onPin={readOnly ? null : onPin} searching={searchQ.length >= 2}
               status={o => opIsDown(o) ? "Down" : opStatus(o) === "expended" ? "Expended" : "Ready"} />
           )}
-          <div className="op-quicknav">
-            {side.ops.map((o) => {
-              const dead = opIsDown(o);
-              const pinned = pinnedOpId === o.id;
-              // Compute short label: last 2 words of base + number if siblings exist
-              const numMatch = o.name.match(/^(.*?)\s+(\d+)$/);
-              const base = numMatch ? numMatch[1] : o.name;
-              const trailingNum = numMatch ? numMatch[2] : null;
-              const shortBase = base.split(" ").slice(-2).join(" ");
-              const siblings = side.ops.filter(x => x.name.replace(/\s+\d+$/, "") === base);
-              const label = siblings.length > 1
-                ? `${shortBase} ${trailingNum || "1"}`
-                : shortBase;
-              return (
-                <button
-                  key={o.id}
-                  className={"op-qn-btn" + (dead ? " dead" : opStatus(o) === "expended" ? " expended" : "") + (pinned ? " pinned" : "")}
-                  onClick={() => onPin(pinned ? null : o.id)}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          {!scan && shortcuts}
           <div className="op-grid">
             {[
               ...side.ops.filter(o => o.id === pinnedOpId),
