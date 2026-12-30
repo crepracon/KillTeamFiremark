@@ -1,0 +1,137 @@
+/* Loaded only by the offline design entry. */
+html[data-scan] {
+  --bg:#10161c; --bg2:#141d25; --panel:#1b252e; --panel2:#253540;
+  --line:#36424c; --line2:#50616e; --text:#f6f7f8; --muted:#b6c2cd; --muted2:#aabac8;
+  --amber:#ffad66; --teal:#7ce4c7; --green:#7ce4c7; --red:#ff9389; --gold:#ffc37e;
+  --display:system-ui,sans-serif; --body:var(--display); --mono:var(--display);
+  font-variant-numeric:tabular-nums;
+  & #design-bar { height:32px; background:var(--bg); border:0; color:var(--amber); font-size:13px }
+  & #design-bar button { height:30px; color:var(--teal) }
+  & .app { top:32px }
+  & .app-scroll { overflow-anchor:none; scroll-padding-top:54px }
+  & .topbar { padding:4px 12px 8px; background:var(--bg); border:0 }
+  & .topbar-brand { position:static; transform:none; margin-right:12px }
+  & .topbar-search { flex:1; max-width:620px; margin:auto }
+  & :is(.inp,.search-input,.ghost-input,textarea,select) { font: 16px var(--body); border-radius:9px; min-width:0 }
+  & :is(.app button,.app a) { touch-action:manipulation }
+  & .tabbar { padding-bottom:env(safe-area-inset-bottom); border-top:1px solid var(--line) }
+  & .app .tab { flex-direction:row; gap:9px; text-transform:none; min-height:49px; font-size:17px; letter-spacing:0 }
+  & .app .view { margin:auto; max-width:820px; padding:12px }
+  & .view-head { flex-wrap:wrap; margin-bottom:10px }
+  & .app :is(h2,.headline-input) { font-size:25px; line-height:1.2; letter-spacing:-.6px; text-transform:none }
+  & .app :is(.btn,.add-row,.seg-btn,.icon-btn) { border-radius:9px; text-transform:none; letter-spacing:0; white-space:normal; min-height:42px }
+  & .app .btn-amber, & .app .seg-btn.on { color:#131b22; font-weight:700 }
+  & .app .teams-backup-actions .btn { font-size:14px; padding:5px 8px }
+  & .app :is(.lib-row,.team-row,.modal,.player-card,.op-row,.rules-block,.acc-item,.setup-card,.equip-item,.ploy-item) {
+    background:var(--panel); border-radius:14px; border:1px solid transparent
+  }
+  & .app .modal { border-radius:18px 18px 0 0; padding-bottom:calc(18px + env(safe-area-inset-bottom)) }
+  & .app :is(.team-row-name,.lib-row-name,.acc-title,.op-row-name,.ploy-name,.lib-op-name,.lib-ploy-name,.lib-eq-name) {
+    font-size:19px; font-weight:650; letter-spacing:0; text-transform:none; overflow-wrap:anywhere
+  }
+  & .app :is(.lib-op-stats,.step-val,.vp-total,.dice-count-val,.op-row-stats,.chip.amber) { color:var(--amber); font-weight:700 }
+  & .app :is(.lib-ploy-desc,.lib-eq-desc,.rules-note,.rules-sub,.ops-note,.lib-row-meta,.muted-p,.op-user-notes-preview,.log-text,.rule-tip-desc,.invent-desc) {
+    font:16px/1.5 var(--body); color:var(--muted)
+  }
+  & .app :is(.lib-op-row,.edit-headline,.edit-headline-actions,.modal-actions,.seg,.ally-swatches,.lib-row-meta) { flex-wrap:wrap }
+  & .app :is(.team-row-main,.lib-row-info,.lib-row-name,.edit-headline,.seg-btn) { min-width:0; overflow-wrap:anywhere }
+  & .app .lib-op-row { gap:6px }
+  & .app .lib-add-btn { align-self:center; margin-right:9px; width:44px; height:44px; background:var(--panel2); color:var(--amber); border:0 }
+  & .app :is(.op-edit-main,.turn-order-row,.player-row,.turn-order-section,.card-soft,.inventory-panel) { border-radius:12px; min-width:0 }
+  & .app .turn-order-section { margin-top:12px }
+  & .app .op-edit-main { padding:12px; border:0 }
+  & .app .statline { font-size:16px; color:var(--amber); font-weight:650; gap:6px; flex-wrap:wrap }
+  & .app .statline b { font-size:13px; color:var(--muted) }
+  & .app .rules-accordion { gap:6px }
+  & .app .acc-head { font:650 18px var(--display); text-transform:none; letter-spacing:0; text-align:left; min-height:50px }
+  & .app .view:has(.edit-headline) > .seg { position:sticky; top:0; z-index:10; background:var(--bg); border:0; border-radius:0 }
+  & .app .view:has(.edit-headline) > .seg .seg-btn { background:none; color:var(--muted); font-size:clamp(13px,3.8vw,17px); padding:0 2px; min-height:48px; border-radius:0; border-bottom:3px solid transparent }
+  & .app .view:has(.edit-headline) > .seg .seg-btn.on { color:var(--amber); border-bottom-color:currentColor }
+  & .app :is(.rule-tip,.weap-rule-tag--tip,.ability-name-btn,.vantage-kw,.link-btn) { color:var(--teal); text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:1px }
+  & .app :is(.teams-cta,.scan-tabs) {
+    display:flex; gap:0; justify-content:space-between; flex-wrap:nowrap; padding:0; position:sticky; top:0; z-index:14;
+    margin:0 0 12px; background:var(--bg); border-bottom:1px solid var(--line); overflow-x:auto
+  }
+  & .app :is(.teams-cta .btn-cta,.scan-tabs button) {
+    flex:1 0 auto; font:600 clamp(14px,4vw,18px) var(--body); text-align:center; padding:0 4px;
+    min-height:49px; color:var(--muted); border:0; border-radius:0; border-bottom:3px solid transparent;
+    background:none; cursor:pointer; white-space:nowrap; box-shadow:none
+  }
+  & .app .teams-cta svg { display:none }
+  & .app :is(.teams-cta .btn-cta.on,.teams-cta:not(:has(.on)) button:nth-child(2),.scan-tabs [aria-current]) {
+    color:var(--amber); border-bottom-color:currentColor
+  }
+  & .app .board {
+    --amber:#ffad66; --panel:#1b252e; --panel2:#253540; --teal:#7ce4c7; --accent:var(--amber); --green:var(--teal); --gold:var(--amber);
+    & .scan-team { font:600 14px var(--body); text-transform:none; color:var(--text); overflow-wrap:anywhere; white-space:normal }
+    & .side-tab-ready { font:500 13px var(--body) }
+    & .op-stats { display:block }
+    & .op-stats > span:not(:first-child) { display:none }
+    & .op-stats .stat-lbl { font-size:0 }
+    & .op-stats .stat-lbl::after { content:"Adjust AP left"; font:500 15px var(--body); text-transform:none }
+    & .banner { background:var(--bg); border:none }
+    & .banner-stripes, & .side-head { display:none }
+    & .panel { padding:0 11px 16px }
+    & .side-tab-name { font-size:17px; text-transform:none; letter-spacing:0 }
+    & .side-tab { border-radius:10px 10px 0 0 }
+    & .side-switch { padding:0 10px; gap:4px }
+    & .panel:not([data-page=Squad]) .side-columns,
+    & .panel:not([data-page=Ploys]) .ploy-bars,
+    & .panel:not([data-page=More]) :is(.resources,.ops-panel,.side-notes-input,.dice-panel,.log-inline-panel),
+    & .resources > [hidden] { display:none }
+    & .resources { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    & .resources > .res-block:first-of-type { grid-column:span 2; flex-wrap:wrap }
+    & .rules-inline-btn { grid-column:auto; min-height:62px }
+    & .resources .rules-inline-btn span { font-size:14px }
+    & .ploy-bars { grid-template-columns:1fr }
+    & .op-card { background:var(--panel); border:0; border-radius:14px; padding:0 14px 12px; scroll-margin-top:6px }
+    & .op-card[data-open=true] { box-shadow:inset 3px 0 var(--amber) }
+    & .op-card :is(.op-name,.op-role:empty), & [data-open=false] :is(.op-id,.op-content),
+    & .op-card:not([data-tool=actions]) :is(.op-id,.action-btns),
+    & .op-card:not([data-tool=wounds]) :is(.wound-row,.w-count) { display:none }
+    & .scan-summary { scroll-margin-top:6px }
+    & .scan-summary button { border:none; font:inherit; color:inherit; background:none; cursor:pointer }
+    & .scan-summary .scan-name { width:100%; display:flex; min-height:51px; align-items:center; text-align:left; gap:7px; font-size:20px }
+    & .scan-name strong { overflow-wrap:anywhere; letter-spacing:-.45px; padding:9px 0; line-height:1.18 }
+    & .scan-name span { margin-left:auto; color:var(--muted); font-size:14px; font-weight:600 }
+    & .scan-name [data-status=Ready] { color:var(--teal) }
+    & .scan-name :is([data-status=Down],[data-status=Injured]) { color:var(--red) }
+    & .scan-stats { display:grid; grid-template-columns:1fr 1fr 1fr 1.25fr; text-align:center; font-size:14px; color:var(--muted) }
+    & .scan-stats b { display:block; color:var(--amber); font-size:23px; line-height:1.25 }
+    & .scan-stats small { color:var(--muted); font-size:16px }
+    & .scan-stats button b { text-decoration:underline dotted 1px; text-underline-offset:4px }
+    & .scan-summary .scan-state { color:var(--muted); font-size:14px; text-transform:capitalize; min-height:34px }
+    & .scan-controls { display:flex; gap:7px; pointer-events:auto }
+    & .scan-controls button { padding:0 10px; display:flex; justify-content:center; align-items:center; gap:6px; background:#30434f; border:none; border-radius:10px; color:white; font:600 16px var(--body); min-height:46px; cursor:pointer }
+    & .scan-controls button:first-child { flex:1 }
+    & .scan-controls svg { color:var(--amber) }
+    & :is(.action-btns,.wound-row) { margin:10px 0 }
+    & .op-weapons { gap:6px; padding-top:9px }
+    & .scan-columns, & .op-abilities::before { color:var(--muted); font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.6px }
+    & .scan-columns { display:grid; grid-template-columns:1fr 15% 15% 18%; text-align:center }
+    & .scan-columns span:first-child { text-align:left }
+    & .op-weap { border:0; background:none; padding:3px 0; gap:0 }
+    & .weap-top { grid-template-columns:52% 48%; gap:0 }
+    & .ow-name { font:650 17px/1.3 var(--body); padding-right:3px }
+    & .weap-rc-badge { grid-area:2/1; color:var(--muted); gap:3px; justify-self:start }
+    & .weap-rc-badge svg { width:15px; height:15px }
+    & .weap-rc-lbl { text-transform:none; font-size:13px }
+    & .weap-stats { grid-area:1/2; grid-template-columns:15fr 15fr 18fr; background:none }
+    & .weap-stat-col, & .weap-stat-col + span + .weap-stat-col { padding:0; border:none }
+    & .weap-stat-lbl { display:none }
+    & .weap-stats .weap-stat-val { font:700 20px var(--body); color:var(--amber) }
+    & .weap-stats .weap-hit-inj { color:var(--red) }
+    & .weap-rules { gap:10px }
+    & .weap-rule-tag { background:none; padding:0; border:none; font:500 16px var(--body); min-height:34px }
+    & .op-abilities::before { content:"Abilities" }
+    & .op-ability-btn { padding:4px 0; font-size:17px; text-align:left; min-width:0 }
+    & .ability-name-btn { color:var(--teal); overflow-wrap:anywhere }
+    & .op-user-notes-btn { font-size:14px }
+    & .op-ability-body { color:var(--text); padding:6px 0 14px; overflow-wrap:anywhere }
+  }
+}
+@media(max-width:520px) {
+  html[data-scan] .app :is(.rules-tp-row,.rules-ref-grid) { display:grid; grid-template-columns:1fr }
+  html[data-scan] .app .view-head { align-items:flex-start }
+  html[data-scan] .app .team-row-name { font-size:21px }
+}

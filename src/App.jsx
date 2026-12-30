@@ -13,6 +13,8 @@ import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, p
 import libraryTeams from "./data/kt24_teams.json";
 import { seasons, critOpById, resolveCritOp } from "./lib/seasons.js";
 import { ScoreToggle, OperativePicker } from "../design/BattleTools.jsx";
+import { ScanTabs, ScanSummary } from "../design/Scan.jsx";
+const scan = import.meta.env.MODE === "design" && document.documentElement.hasAttribute("data-scan");
 import { checkTeamComposition, eligibleArchetypes } from "./lib/composition.js";
 import compositionRules from "./data/kt_composition_rules.json";
 import jointOpsData from "./data/joint_ops.json";
@@ -834,8 +836,8 @@ function TeamsView({ teams, setTeams, storagePersisted }) {
         </Modal>
       )}
       <div className="teams-cta">
-        <button className="btn btn-lg btn-amber btn-cta" onClick={() => setShowLibrary(true)}><ScrollText size={20} /> Killteam Library</button>
-        <button className="btn btn-lg btn-amber btn-cta" onClick={() => { setShowRules(false); setShowJointOps(false); }}><Users size={20} /> Your Kill Teams</button>
+        <button className="btn btn-lg btn-amber btn-cta" onClick={() => setShowLibrary(true)}><ScrollText size={20} /> {scan ? "Library" : "Killteam Library"}</button>
+        <button className="btn btn-lg btn-amber btn-cta" onClick={() => { setShowRules(false); setShowJointOps(false); }}><Users size={20} /> {scan ? "Teams" : "Your Kill Teams"}</button>
         <button className={"btn btn-lg btn-amber btn-cta" + (showRules ? " on" : "")} onClick={() => { setShowRules(v => !v); setShowJointOps(false); }}><ScrollText size={20} /> Rules</button>
         <button className={"btn btn-lg btn-amber btn-cta" + (showJointOps ? " on" : "")} onClick={() => { setShowJointOps(v => !v); setShowRules(false); }}><Users size={20} /> Joint Ops</button>
       </div>
@@ -2067,8 +2069,8 @@ function LibraryView({ onAdd, onBack, onYourTeams, onRules, onJointOps }) {
         <span className="chip">{filtered.length} / {libraryTeams.length}</span>
       </div>
       <div className="teams-cta">
-        <button className="btn btn-lg btn-amber btn-cta on" onClick={onBack}><ScrollText size={20} /> Killteam Library</button>
-        <button className="btn btn-lg btn-amber btn-cta" onClick={onYourTeams || onBack}><Users size={20} /> Your Kill Teams</button>
+        <button className="btn btn-lg btn-amber btn-cta on" onClick={onBack}><ScrollText size={20} /> {scan ? "Library" : "Killteam Library"}</button>
+        <button className="btn btn-lg btn-amber btn-cta" onClick={onYourTeams || onBack}><Users size={20} /> {scan ? "Teams" : "Your Kill Teams"}</button>
         <button className="btn btn-lg btn-amber btn-cta" onClick={onRules}><ScrollText size={20} /> Rules</button>
         <button className="btn btn-lg btn-amber btn-cta" onClick={onJointOps}><Users size={20} /> Joint Ops</button>
       </div>
@@ -3041,6 +3043,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
                 {s.name}
               </span>
               <span className="side-tab-stats"><Zap size={12} />{s.cp} · <Flag size={12} />{score.total}</span>
+              {scan && <span className="scan-team">{s.teamName || s.faction}</span>}
               <span className="side-tab-ops">C{score.crit} · T{score.tac} · K{score.kill}</span>
               <span className="side-tab-ready">Ready {readyCount}/{living.length}</span>
             </button>
@@ -3406,6 +3409,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
   const [opsOpen, setOpsOpen] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
   const [focusId, setFocusId] = useState(null);
+  const [page, setPage] = useState("Squad");
   const focused = side.ops.find(o => o.id === focusId) || side.ops[0];
   const [stratOpen, setStratOpen] = useState(false);
   const [ffOpen, setFfOpen] = useState(false);
@@ -3431,7 +3435,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
     }
   };
   return (
-    <div className={"panel" + (readOnly ? " panel-readonly" : "")}
+    <div data-page={scan ? page : undefined} className={"panel" + (readOnly ? " panel-readonly" : "")}
       onClickCapture={readOnly ? guardReadOnly : undefined}>
       {readOnly && (
         <div className="readonly-banner">
@@ -3448,6 +3452,8 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
       </div>
 
       {/* Command + Kills + Victory */}
+      {scan && <ScanTabs page={page} inventory={() => setInvOpen(true)} choose={setPage} />}
+      {scan && page === "Rules" && <RulesView />}
       <div className="resources">
         {import.meta.env.MODE === "design" && <ScoreToggle total={score.total} pending={capturePoints.filter(Boolean).length} kills={sideKills(side)} />}
         <div className="res-block amber">
@@ -3527,7 +3533,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           </div>
         </div>
 
-        <button className={"res-block rules-inline-btn" + (showRules ? " on" : "")} onClick={onToggleRules}>
+        <button hidden={scan} className={"res-block rules-inline-btn" + (showRules ? " on" : "")} onClick={onToggleRules}>
           <ScrollText size={26} />
           <span>Rules</span>
         </button>
@@ -3536,7 +3542,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           <span>Ops</span>
         </button>
         <TeamRulesLink team={{ name: side.teamName, killteamId: side.killteamId }} block />
-        <button className="res-block rules-inline-btn view-ok" aria-expanded={invOpen} onClick={() => setInvOpen(true)}>
+        <button hidden={scan} className="res-block rules-inline-btn view-ok" aria-expanded={invOpen} onClick={() => setInvOpen(true)}>
           <Package size={26} />
           <span>Inventory</span>
         </button>
@@ -3634,6 +3640,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
         </div>
       )}
 
+      {scan && page === "Ploys" && !side.ploys.length && <p className="ops-note">No ploys for this team.</p>}
       {side.ploys.length > 0 && (() => {
         const stratPloys = side.ploys.filter((p) => p.type === "strategy");
         const ffPloys = side.ploys.filter((p) => p.type === "firefight");
@@ -3703,7 +3710,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
 
       <div className="side-columns">
         <div className="side-col-ops">
-          {import.meta.env.MODE === "design" && focused && (
+          {import.meta.env.MODE === "design" && !scan && focused && (
             <OperativePicker ops={side.ops} active={focused} choose={setFocusId}
               pinned={pinnedOpId} onPin={readOnly ? null : onPin} searching={searchQ.length >= 2}
               status={o => opIsDown(o) ? "Down" : opStatus(o) === "expended" ? "Expended" : "Ready"} />
@@ -3741,6 +3748,12 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
                 <div key={o.id} data-focused={import.meta.env.MODE === "design" && o === focused ? "yes" : undefined}
                   style={o.id === pinnedOpId ? { outline: "2px solid var(--amber)", borderRadius: 3 } : {}}>
                   <OperativeCard op={o}
+                    preview={scan ? {
+                      open: (o === focused && focusId !== "") || searchQ.length >= 2,
+                      toggle: () => setFocusId(o === focused && focusId !== "" ? "" : o.id),
+                      pinned: pinnedOpId === o.id,
+                      pin: readOnly ? null : () => onPin(pinnedOpId === o.id ? null : o.id)
+                    } : null}
                     cp={side.cp}
                     onCp={onCp}
                     sideIdx={sideIdx}
@@ -3904,7 +3917,8 @@ function backfillBaseApl(game, teams) {
   return changed ? { ...game, sides } : null;
 }
 
-function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, otherSides, onAddAplEffect, onRemoveAplEffect }) {
+function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, otherSides, onAddAplEffect, onRemoveAplEffect, preview }) {
+  const [tool, setTool] = useState("");
   const [openAbilities, setOpenAbilities] = useState(new Set());
   const [notesOpen, setNotesOpen] = useState(false);
   const [effectFormOpen, setEffectFormOpen] = useState(false);
@@ -3995,7 +4009,10 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
   }
 
   return (
-    <div className={cardClass}>
+    <div className={cardClass} data-open={preview?.open} data-tool={preview ? tool : undefined}>
+      {preview && <ScanSummary {...preview} op={op} name={shl(op.name)} ap={displayApl}
+        status={down ? "Down" : expended ? "Spent" : injured ? "Injured" : "Ready"}
+        injured={injured} tool={tool} choose={t => setTool(t === tool && preview.open ? "" : t)} />}
       <div className="op-id">
         <div className="op-name">{shl(op.name)}{expended && !down && <span className="expended-badge">Expended</span>}</div>
         <div className="op-role">{op.role}</div>
@@ -4106,6 +4123,7 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
 
         {carriedWeapons(op.weapons).length > 0 && (
           <div className="op-weapons">
+            {preview && <div className="scan-columns"><span>Weapons</span><span>ATK</span><span>HIT</span><span>DMG</span></div>}
             {carriedWeapons(op.weapons).map((w) => {
               const rc = w.rc || (w.type === "melee" ? "melee" : "short");
               return (
@@ -4121,7 +4139,7 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
                   <span className="ow-name">{shl(w.name)}</span>
                   <div className="weap-stats">
                     <div className="weap-stat-col">
-                      <span className="weap-stat-val">{w.atk}d6</span>
+                      <span className="weap-stat-val">{w.atk}{!preview && "d6"}</span>
                       <span className="weap-stat-lbl">ATK</span>
                     </div>
                     <span className="weap-sep">·</span>
@@ -4141,10 +4159,14 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
                     {w.rules.split(',').map((r, ri) => {
                       const tag = r.trim();
                       const gk = findWeapRuleKey(tag);
+                      const label = preview ? tag.replace(/^([a-z]+)(?=\d|$)/i, part => {
+                        const full = WR_ABBREV[part.toLowerCase()];
+                        return full ? full[0].toUpperCase() + full.slice(1) + " " : part;
+                      }).trim() : tag;
                       return gk ? (
                         <span key={ri} className="weap-rule-tag weap-rule-tag--tip"
-                          onClick={e => { e.stopPropagation(); _setRuleTooltip({ name: tag, text: RULE_GLOSSARY[gk], rect: e.currentTarget.getBoundingClientRect() }); }}>
-                          {tag}
+                          onClick={e => { e.stopPropagation(); _setRuleTooltip({ name: label, text: RULE_GLOSSARY[gk], rect: e.currentTarget.getBoundingClientRect() }); }}>
+                          {label}
                         </span>
                       ) : (
                         <span key={ri} className="weap-rule-tag">{tag}</span>
@@ -4237,6 +4259,16 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
           </div>
         )}
         <div className="op-user-notes">
+          {preview && <div className="scan-controls">
+            <button className="view-ok" aria-expanded={tool === "actions"} onClick={e => {
+              const card = e.currentTarget.closest(".op-card");
+              setTool(tool === "actions" ? "" : "actions");
+              requestAnimationFrame(() => card.scrollIntoView({ block: "start" }));
+            }}>
+              <Zap size={17}/> Actions · {displayApl} AP left
+            </button>
+            {preview.pin && <button onClick={preview.pin}>{preview.pinned ? "Unpin" : "Pin"}</button>}
+          </div>}
           <button className="op-user-notes-btn" onClick={() => setNotesOpen(v => !v)}>
             <Pencil size={11} />{op.userNotes && !notesOpen ? " Notes ✎" : notesOpen ? " Hide notes" : " Notes"}
           </button>

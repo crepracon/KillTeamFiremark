@@ -1,5 +1,6 @@
 import "./styles.css";
 import "./battle.css";
+import "./scan.css";
 import { get, update } from "idb-keyval";
 import library from "../src/data/kt24_teams.json";
 import rules from "../src/data/kt_composition_rules.json";
@@ -17,6 +18,12 @@ bar.innerHTML = `
     <button data-layout="original">Original</button>
     <button data-layout="larger">Larger</button>
   </div>`;
+const scan = location.hash !== "#compare";
+if (scan) {
+  document.documentElement.setAttribute("data-scan", "");
+  bar.querySelector("strong").textContent = "G · Local test";
+  bar.querySelector("div").remove();
+}
 document.body.prepend(bar);
 
 function choose(layout) {
@@ -24,10 +31,10 @@ function choose(layout) {
   for (const button of bar.querySelectorAll("[data-layout]")) {
     button.setAttribute("aria-pressed", button.dataset.layout === layout);
   }
-  localStorage.setItem("design:layout", layout);
+  if (!scan) localStorage.setItem("design:layout", layout);
 }
 bar.querySelectorAll("[data-layout]").forEach(b => b.onclick = () => choose(b.dataset.layout));
-choose(localStorage.getItem("design:layout") || "original");
+choose(scan ? "larger" : localStorage.getItem("design:layout") || "original");
 
 function sample(id) {
   const team = library.find(t => t.id === id);
