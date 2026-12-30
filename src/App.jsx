@@ -2999,6 +2999,9 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
                 <ChevronLeft size={36} />
               </button>
               <button className="phase-pill" onClick={advancePhase} disabled={gameOver}>
+                {scan && (game.phase === "strategy" || game.phase === "firefight") && (
+                  <span className="phase-turn">TP <b>{game.tp}</b></span>
+                )}
                 <span className={"phase-dot " + game.phase} />
                 <span className="phase-name">
                   {game.phase === "completed" ? "Battle Over" : game.phase === "initiative" ? "Initiative" : game.phase === "strategy" ? "Strategy" : "Firefight"}

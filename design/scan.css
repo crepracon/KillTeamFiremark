@@ -20,6 +20,17 @@ html[data-scan] {
   & #design-bar .scan-turn b { color:var(--amber); font-size:21px }
   & #design-bar:has(.scan-turn) #samples { display:none }
   & .app .board .tp-heading { display:none }
+  & .app .board .phase-pill:has(.phase-turn) {
+    display:grid; grid-template-columns:auto auto; column-gap:clamp(6px,2vw,14px);
+    justify-items:center; padding:8px 2px
+  }
+  & .phase-turn {
+    grid-row:1/3; display:flex; align-items:center; gap:4px; color:var(--amber);
+    font:700 clamp(13px,3.6vw,18px) var(--body); border-right:1px solid var(--line2);
+    padding-right:clamp(6px,2vw,14px)
+  }
+  & .phase-turn b { font-size:clamp(32px,9vw,44px); line-height:1 }
+  & .app .board .phase-turn ~ .phase-name { font-size:clamp(18px,6vw,30px); letter-spacing:0 }
   & .app { top:32px }
   & .app-scroll { overflow-anchor:none; scroll-padding-top:54px }
   & .topbar { padding:4px 12px 8px; background:var(--bg); border:0 }
