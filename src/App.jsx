@@ -3413,6 +3413,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
   const [opsOpen, setOpsOpen] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
   const [focusId, setFocusId] = useState(scan ? pinnedOpId : null);
+  const [compact, setCompact] = useState(false);
   const [page, setPage] = useState("Squad");
   const focused = side.ops.find(o => o.id === focusId) || side.ops[0];
   const [stratOpen, setStratOpen] = useState(false);
@@ -3442,7 +3443,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
     <div className="op-quicknav" role="group" aria-label="Operatives">
       {side.ops.map((o) => {
         const dead = opIsDown(o);
-        const pinned = pinnedOpId === o.id;
+        const pinned = scan ? focused === o : pinnedOpId === o.id;
         // Compute short label: last 2 words of base + number if siblings exist
         const numMatch = o.name.match(/^(.*?)\s+(\d+)$/);
         const base = numMatch ? numMatch[1] : o.name;
@@ -3459,9 +3460,10 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
             aria-pressed={pinned}
             className={"op-qn-btn" + (scan ? " view-ok" : "") + (dead ? " dead" : opStatus(o) === "expended" ? " expended" : "") + (pinned ? " pinned" : "")}
             onClick={event => {
-              onPin(pinned ? null : o.id);
+              onPin(!scan && pinned ? null : o.id);
               if (!scan) return;
               setFocusId(o.id);
+              setCompact(false);
               setPage("Squad");
               const button = event.currentTarget;
               const panel = button.closest(".panel");
@@ -3518,7 +3520,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           title="Spend 1 CP to re-roll"
         >
           <RotateCcw size={14} />
-          <span>CMD<br />Re-roll</span>
+          <span>{scan ? "CMD Re-roll" : <>CMD<br />Re-roll</>}</span>
         </button>
 
         <div className="res-block kills-combo">
@@ -3601,7 +3603,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           <Pencil size={26} />
           <span>Notes</span>
         </button>
-        <button className={"res-block rules-inline-btn" + (diceOpen ? " on" : "")} onClick={() => onDiceState({ open: !diceOpen })}>
+        <button className={"res-block rules-inline-btn dice-toggle" + (diceOpen ? " on" : "")} onClick={() => onDiceState({ open: !diceOpen })}>
           <Dice6 size={26} />
           <span>Dice</span>
         </button>
@@ -3768,19 +3770,17 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           )}
           {!scan && shortcuts}
           <div className="op-grid">
-            {[
+            {(scan ? side.ops.filter(o => o === focused) : [
               ...side.ops.filter(o => o.id === pinnedOpId),
               ...side.ops.filter(o => o.id !== pinnedOpId),
-            ].map((o) => {
+            ]).map((o) => {
               return (
                 <div key={o.id} data-focused={import.meta.env.MODE === "design" && o === focused ? "yes" : undefined}
-                  style={o.id === pinnedOpId ? { outline: "2px solid var(--amber)", borderRadius: 3 } : {}}>
+                  style={!scan && o.id === pinnedOpId ? { outline: "2px solid var(--amber)", borderRadius: 3 } : {}}>
                   <OperativeCard op={o}
                     preview={scan ? {
-                      open: (o === focused && focusId !== "") || searchQ.length >= 2,
-                      toggle: () => setFocusId(o === focused && focusId !== "" ? "" : o.id),
-                      pinned: pinnedOpId === o.id,
-                      pin: readOnly ? null : () => onPin(pinnedOpId === o.id ? null : o.id)
+                      open: !compact || searchQ.length >= 2,
+                      toggle: () => setCompact(v => !v)
                     } : null}
                     cp={side.cp}
                     onCp={onCp}
@@ -4295,7 +4295,6 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
             }}>
               <Zap size={17}/> Actions · {displayApl} AP left
             </button>
-            {preview.pin && <button onClick={preview.pin}>{preview.pinned ? "Unpin" : "Pin"}</button>}
           </div>}
           <button className="op-user-notes-btn" onClick={() => setNotesOpen(v => !v)}>
             <Pencil size={11} />{op.userNotes && !notesOpen ? " Notes ✎" : notesOpen ? " Hide notes" : " Notes"}
