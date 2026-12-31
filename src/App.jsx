@@ -575,13 +575,17 @@ function Stepper({ value, onChange, min = 0, max = 99, label }) {
   );
 }
 
+function BackButton({ onBack }) {
+  return <button type="button" className="modal-back view-ok" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" /> Back</button>;
+}
+
 function Modal({ title, onClose, children, wide }) {
   return (
     <div className="modal-scrim" onClick={onClose}>
       <div className={"modal" + (wide ? " modal-wide" : "")} onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
+          <BackButton onBack={onClose} />
           <h3>{title}</h3>
-          <button className="icon-btn view-ok" onClick={onClose} aria-label="close"><X size={18} /></button>
         </div>
         <div className="modal-body">{children}</div>
       </div>
@@ -4350,18 +4354,18 @@ function GameLog({ entries, onClear }) {
 function RuleTooltipOverlay({ tooltip, onClose }) {
   if (!tooltip) return null;
   const { name, text, rect } = tooltip;
-  const left = Math.min(rect.left, window.innerWidth - 290);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - 290));
   const below = rect.bottom + 8;
   const above = rect.top - 8;
-  const flipUp = below + 150 > window.innerHeight;
+  const flipUp = below + 220 > window.innerHeight && above > window.innerHeight - below;
   const style = flipUp
     ? { left, bottom: window.innerHeight - above, top: 'auto' }
     : { left, top: below };
   return (
     <>
       <div className="rule-tip-scrim" onClick={onClose} />
-      <div className="rule-tip-popup" style={style}>
-        <div className="rule-tip-name">{name}</div>
+      <div className="rule-tip-popup" style={{ ...style, maxHeight: (flipUp ? above : window.innerHeight - below) - 8 }}>
+        <div className="modal-head"><BackButton onBack={onClose} /><div className="rule-tip-name">{name}</div></div>
         <div className="rule-tip-desc">{text}</div>
       </div>
     </>
@@ -4830,8 +4834,11 @@ select.inp{appearance:none}
 /* modal */
 .modal-scrim{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0}
 .modal{background:var(--bg2);border:1px solid var(--line2);border-bottom:none;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;border-radius:8px 8px 0 0}
-.modal-head{display:flex;align-items:center;justify-content:space-between;padding:15px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg2)}
-.modal-head h3{font-family:var(--display);font-weight:700;font-size:21px;letter-spacing:.5px}
+.modal,.rule-tip-popup{overscroll-behavior:contain}
+.modal-head{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;background:var(--bg2)}
+.modal-head h3{font-family:var(--display);font-weight:700;font-size:21px;letter-spacing:.5px;overflow-wrap:anywhere}
+.modal-back{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--text);font:600 16px var(--body);cursor:pointer}
+.modal-back:active{color:var(--amber);border-color:currentColor}
 .modal-body{padding:16px}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .modal-wide{max-width:900px}
@@ -5292,8 +5299,9 @@ select.inp{appearance:none}
 /* rule tooltips */
 .rule-tip{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--gold)}
 .rule-tip-scrim{position:fixed;inset:0;z-index:90}
-.rule-tip-popup{position:fixed;z-index:91;background:var(--bg2);border:1px solid var(--amber-dim);border-left:3px solid var(--amber);border-radius:3px;padding:10px 13px;max-width:270px;box-shadow:0 6px 24px rgba(0,0,0,.6);pointer-events:none}
-.rule-tip-name{font-family:var(--display);font-weight:700;font-size:14px;color:var(--amber);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.rule-tip-popup{position:fixed;z-index:91;background:var(--bg2);border:1px solid var(--amber-dim);border-left:3px solid var(--amber);border-radius:10px;padding:0 13px 10px;max-width:min(270px,calc(100vw - 16px));box-shadow:0 6px 24px rgba(0,0,0,.6);overflow-y:auto}
+.rule-tip-popup .modal-head{padding:8px 0;margin-bottom:8px}
+.rule-tip-name{font-family:var(--display);font-weight:700;font-size:14px;color:var(--amber);text-transform:uppercase;letter-spacing:.5px;overflow-wrap:anywhere}
 .rule-tip-desc{font-size:14px;color:var(--text);line-height:1.5}
 
 /* apl target selector */
