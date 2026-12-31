@@ -74,14 +74,13 @@ function parseMove(s) { return parseInt(s, 10) || 6; }
 function parseSave(s) { return parseInt(s, 10) || 4; }
 
 function parseRangeFromWR(wr) {
-  const m = (wr || "").match(/Rng\s+(\d+)"/i);
+  const m = (wr || "").match(/\b(?:Rng|Range)\s*(\d+)["″]/i);
   return m ? parseInt(m[1], 10) : null;
 }
 function parseWeaponRulesFromWR(wr) {
-  if (!wr) return "";
-  let r = wr.replace(/Rng\s+\d+"\s*/gi, "").trim();
-  r = r.replace(/^[,\s]+|[,\s]+$/g, "").trim();
-  return r;
+  // Range is a weapon rule. The "ranged" badge alone cannot tell a player
+  // whether they need to be within 3, 6 or 8 inches.
+  return (wr || "").replace(/\bRng\s*(\d+)["″]/gi, 'Range $1"').trim();
 }
 function rangeCategory(wepType, rangeInches) {
   if (wepType === "M") return "melee";
@@ -101,7 +100,8 @@ function transformWeapons(wep) {
     return [{ id: wep.wepId, name: wep.wepName, type, rc: parentRc, atk: p.ATK || "", skill: p.HIT || "", dmg: p.DMG || "", rules: parseWeaponRulesFromWR(parentWR) }];
   }
   return wep.profiles.map((p) => {
-    const wr = p.WR || parentWR;
+    // An empty profile is intentional (e.g. a mobile sniper rifle).
+    const wr = p.WR ?? "";
     return {
       id: `${wep.wepId}-${p.seq}`,
       name: p.profileName ? `${wep.wepName} (${p.profileName})` : wep.wepName,
@@ -129,6 +129,10 @@ function transformOperative(op) {
     move: parseMove(op.MOVE),
     save: parseSave(op.SAVE),
     wounds: op.WOUNDS || 7,
+    keywords: (op.keywords || "").trim(),
+    ...(op.options?.length ? { options: op.options.map(o => ({
+      name: o.optionName.trim(), text: o.description.trim(),
+    })) } : {}),
     weapons,
     abilities,
     notes: "",
@@ -179,6 +183,9 @@ function diffOperatives(oldOps, newOps) {
     }
     if (statChanges.length) lines.push(`  - **${newOp.name}**: ${statChanges.join(", ")}`);
 
+    if (differs(oldOp.keywords, newOp.keywords)) lines.push(`  - **${newOp.name}** — datacard keywords changed`);
+    const options = op => (op.options || []).map(o => o.name + " " + o.text).sort().join("\n");
+    if (differs(options(oldOp), options(newOp))) lines.push(`  - **${newOp.name}** — optional rules changed`);
     const oldW = new Map(oldOp.weapons.map((w) => [w.id, w]));
     const newW = new Map(newOp.weapons.map((w) => [w.id, w]));
     for (const [wid, nw] of newW) {
@@ -343,7 +350,8 @@ async function main() {
   console.log(`Wrote ${META_PATH}.`);
 }
 
-main().catch((e) => {
+module.exports = { transformKillTeam };
+if (require.main === module) main().catch((e) => {
   console.error("FAILED:", e);
   process.exit(1);
 });

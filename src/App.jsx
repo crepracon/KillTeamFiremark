@@ -22,7 +22,7 @@ import ktMeta from "./data/kt24_meta.json";
 import baselineFingerprints from "./data/kt24_rules_baseline.json";
 import { fingerprintTeam, teamContentHash, normalizeText } from "./lib/ruleSignature.js";
 import {
-  isCarried, carriedWeapons, weaponKey, findLibraryOperative, compareWithDatacard,
+  isCarried, carriedWeapons, weaponKey, findLibraryOperative, compareWithDatacard, matchingProfile,
   defaultLoadout, libraryRoster,
 } from "./lib/loadout.js";
 
@@ -406,15 +406,22 @@ function diffOperative(myOp, libOp) {
       changes.push({ kind: "stat", label, from: myOp[key], to: libOp[key] });
     }
   }
+  if (fieldsDiffer(myOp.keywords, libOp.keywords)) {
+    changes.push({ kind: "ability", label: "Datacard keywords", details: [libOp.keywords || "None"] });
+  }
+  const optionRules = o => (o.options || []).map(a => a.name + " " + a.text).sort().join("\n");
+  if (fieldsDiffer(optionRules(myOp), optionRules(libOp))) {
+    changes.push({ kind: "ability", label: "Optional rules", details: [(libOp.options || []).map(o => o.name).join(", ") || "None"] });
+  }
   for (const w of myOp.weapons || []) {
-    const libW = (libOp.weapons || []).find((lw) => lw.name === w.name);
+    const libW = matchingProfile(w, libOp);
     if (!libW) continue; // weapon no longer exists in current rules; shown separately below
     const wChanges = [];
     if (fieldsDiffer(w.atk, libW.atk)) wChanges.push(`ATK ${w.atk} → ${libW.atk}`);
     if (fieldsDiffer(w.skill, libW.skill)) wChanges.push(`HIT ${w.skill} → ${libW.skill}`);
     if (fieldsDiffer(w.dmg, libW.dmg)) wChanges.push(`DMG ${w.dmg} → ${libW.dmg}`);
     if (fieldsDiffer(w.rules, libW.rules)) wChanges.push(`Rules "${w.rules || "—"}" → "${libW.rules || "—"}"`);
-    if (wChanges.length) changes.push({ kind: "weapon", label: w.name, details: wChanges });
+    if (wChanges.length) changes.push({ kind: "weapon", label: w.name + (libOp.weapons.filter(x => x.name === w.name).length > 1 ? " (" + w.type + ")" : ""), details: wChanges });
   }
   const myAbilityNames = new Set((myOp.abilities || []).map((a) => a.name));
   for (const a of myOp.abilities || []) {
@@ -470,7 +477,7 @@ function applyRulesUpdate(team, libTeam) {
     const libOp = (libTeam.operatives || []).find((lo) => lo.name === (op.libraryName || op.name));
     if (!libOp) return { ...op, notInCurrentRules: true };
     const weapons = (op.weapons || []).map((w) => {
-      const libW = (libOp.weapons || []).find((lw) => lw.name === w.name);
+      const libW = matchingProfile(w, libOp);
       if (!libW) return w;
       return { ...w, atk: libW.atk, skill: libW.skill, dmg: libW.dmg, rules: libW.rules, type: libW.type, rc: libW.rc };
     });
@@ -479,6 +486,8 @@ function applyRulesUpdate(team, libTeam) {
       apl: libOp.apl, move: libOp.move, save: libOp.save, wounds: libOp.wounds,
       weapons,
       abilities: libOp.abilities,
+      keywords: libOp.keywords,
+      options: libOp.options || [],
       notInCurrentRules: false,
     };
   });

@@ -82,6 +82,10 @@ export function fingerprintOperative(op) {
     move: normField(op?.move),
     save: normField(op?.save),
     wounds: normField(op?.wounds),
+    ...(op?.keywords ? { keywords: norm(op.keywords) } : {}),
+    ...(op?.options?.length ? {
+      options: op.options.map(o => ({ name: norm(o.name), text: norm(o.text) })).sort(byName),
+    } : {}),
     weapons: (op?.weapons || [])
       .map((w) => ({
         name: norm(w.name),

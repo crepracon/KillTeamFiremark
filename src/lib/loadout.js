@@ -10,6 +10,15 @@
 export const isCarried = (w) => w?.carried !== false;
 export const carriedWeapons = (weapons) => (weapons || []).filter(isCarried);
 
+// A single name can refer to both the melee and ranged attacks. An old
+// profile without a type can only be updated when its name is unique.
+export function matchingProfile(weapon, libOp) {
+  const matches = (libOp.weapons || []).filter(w => w.name === weapon.name);
+  if (matches.length === 1) return matches[0];
+  const sameType = matches.filter(w => w.type === weapon.type);
+  return sameType.length === 1 ? sameType[0] : undefined;
+}
+
 const clean = (s) => String(s ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
 
 // "Twin Gauss Reapers (Focused)" -> "Twin Gauss Reapers"
