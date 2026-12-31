@@ -1,5 +1,11 @@
 # Kill Team Firemark
 
+### Team rules on phones
+
+The Pages tab loads one searchable image at a time. Text uses the current KTDash library, including optional rules, and works without a PDF. The original files stay in `public/rules/`.
+
+For local page previews, install Poppler with `pdftocairo` and `pdftotext` on your PATH. The dev, design and production builds generate pages for changed PDFs in the ignored `public/rule-pages/` folder. The first run can take several minutes. GitHub Pages builds install Poppler automatically. See [the coverage check](data/inventory-and-keywords.md) for known differences between sources.
+
 A private companion app for tracking games of Warhammer 40,000: Kill Team (2024 / third edition). Not for sale or distribution — built for one gaming group's own use.
 
 ## Credit

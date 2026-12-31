@@ -1,0 +1,28 @@
+.app .modal:has(.team-reader) {display:flex;flex-direction:column;max-height:94dvh;overflow:hidden}
+.app .modal:has(.team-reader) .modal-head {flex:none}
+.app .modal:has(.team-reader) .modal-body {min-height:0;padding:10px;flex:1 1 auto}
+.team-reader {display:flex;flex:1;flex-direction:column;gap:8px;min-height:0;color:var(--text);font:16px/1.52 var(--body)}
+.reader-row {display:flex;align-items:center;gap:6px}
+.reader-row :is(button,select,.pdf-download-link) {display:flex;align-items:center;justify-content:center;min-height:44px;min-width:40px;padding:0 8px;background:var(--panel);border:1px solid var(--line2);color:var(--text);border-radius:9px;font:600 16px var(--body);cursor:pointer}
+.reader-row button[aria-pressed] {flex:1}
+.reader-row button[aria-pressed=true] {background:var(--amber);color:#10151a}
+.reader-row button:disabled {opacity:.38;cursor:default}
+.app .team-reader .reader-row select {flex:1;min-width:0;padding:0 3px;width:100%}
+.reader-row a {margin-left:auto;color:var(--teal)}
+.reader-scroll {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.reader-scroll img {display:block;max-width:none;height:auto;background:white}
+.reader-scroll h4 {margin:16px 0 8px;color:var(--amber)}
+.reader-entry {border-bottom:1px solid var(--line);line-height:1.5}
+.reader-entry[open] {padding-bottom:10px}
+.reader-entry summary,.card-extras summary {min-height:44px;cursor:pointer;font-weight:650;line-height:1.4;padding:11px 0;color:var(--text);pointer-events:auto}
+.reader-entry[open]>summary,.card-extras[open]>summary {color:var(--amber)}
+.reader-credit,.reader-keywords {color:var(--muted);font-size:14px;line-height:1.5}
+.reader-profile {margin:12px 0;background:var(--panel);border-radius:9px;padding:10px;font-size:16px}
+.reader-profile b {color:var(--amber)}
+.reader-profile .weap-rules {margin-top:6px}
+.app .reader-profile .weap-rule-tag {font:600 16px/1.6 var(--body);color:var(--teal)}
+.card-extras {border-top:1px solid var(--line);margin-top:8px;font-size:16px;line-height:1.45}
+.card-extras .reader-entry,.team-reader .reader-entry .reader-entry {padding-left:12px}
+.card-extras .reader-keywords {padding-bottom:10px}
+.rule-tip-desc, .rule-copy {white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:360px){.reader-row{gap:3px}.reader-row button{min-width:36px;padding:0 4px}.app .team-reader .reader-row select{font-size:14px}}

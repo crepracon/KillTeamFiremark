@@ -11,6 +11,8 @@ import { get as idbGet, set as idbSet, setMany as idbSetMany } from "idb-keyval"
 import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, describeOnlineError, withTimeout, isOnlineError } from "./firebase.js";
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
+import { RULE_GLOSSARY, weaponTip, ruleMentions } from "./lib/ruleTips.js";
+import TeamRulesReader from "./TeamRulesReader.jsx";
 import { seasons, critOpById, resolveCritOp } from "./lib/seasons.js";
 import { effectiveApl as calculateApl, matrixWeaponRules } from "./lib/matrix.js";
 import { ScoreToggle, OperativePicker } from "../design/BattleTools.jsx";
@@ -141,85 +143,73 @@ function cloneTeamFresh(team) {
 const withBase = (path) => import.meta.env.BASE_URL + path.replace(/^\//, "");
 const gameLink = (id) => new URL("?game=" + encodeURIComponent(id), window.location.href).href;
 
-const MOD_RX = /([+-]\d+(?:\s*(?:CP|AP|VP|Damage|Wound|Attack|Move|Save|inch)s?)?|\b\d+D\d+|\bD\d+\b|\b[3-6]\+|\b\d+\s*(?:CP|AP|VP)\b|(?:Piercing|Lethal|Blast|Torrent|Devastating|Sustained|Grav)\s+\d+["+]?|\b(?:Heavy|Ceaseless|Balanced|Rending|Stun|Silent|Brutal|Fusillade|Indirect|Limited|Relentless|Psychic|Seek|Reroll|Explosive|No Cover)\b|\[\d+AP\]|\[Free\]|\b\d+"|\bin the first turning point\b|\bmarkers? up to\b|\bone player\b)/gi;
+const MOD_RX = /[+-]\d+(?:\s*(?:CP|AP|VP|Damage|Wound|Attack|Move|Save|inch)s?)?|\b\d+D\d+|\bD\d+\b|\b[2-6]\+|\[Free\]|\b\d+["″]/gi;
 const CAPS_RX = /\b[A-Z]{3,}(?:\s+[A-Z]{2,})*\b/g;
-
-const RULE_GLOSSARY = {
-  'heavy':          'Moving and using this weapon are mutually exclusive during an activation or counteraction, except for the move shown in brackets. Guard is allowed.',
-  'ceaseless':      'Re-roll any of your attack dice results of one result (e.g. all results of 2).',
-  'balanced':       'Re-roll one of your attack dice.',
-  'rending':        'If you retain any critical successes, you can retain one of your normal successes as a critical success instead.',
-  'stun':           'If you retain any critical successes, subtract 1 from the target\'s APL until the end of its next activation.',
-  'silent':         'An operative can perform the Shoot action with this weapon while it has a Conceal order.',
-  'brutal':         'Your opponent can only block with critical successes.',
-  'fusillade':      'This operative performs 2 attack sequences instead of 1 when using this weapon.',
-  'indirect':       'Can target operatives not in line of sight, provided they are within range.',
-  'limited':        'After using this weapon the stated number of times, the operative no longer has it.',
-  'relentless':     'Re-roll any of your attack dice.',
-  'psychic':        'Can only be used by a PSYKER operative.',
-  'seek light':     'Ignore Light terrain for targeting concealed operatives. Cover saves still apply.',
-  'seek':           'Ignore terrain cover for targeting concealed operatives. Cover saves still apply.',
-  'reroll':         'Re-roll any or all dice in the attack sequence.',
-  'explosive':      'After the attack sequence, each operative within 2" of the target suffers 1 hit (no critical hits).',
-  'no cover':       'Cover has no effect against this weapon.',
-  'piercing crits': 'If you retain one or more critical successes, the defender rolls X fewer defence dice in total.',
-  'piercing':       'The defender rolls X fewer defence dice.',
-  'lethal':         'Your successes equal to or greater than X are critical successes, e.g. Lethal 5+.',
-  'blast':          'After the primary shot, roll separately for each other operative visible to the primary target within X″ of it. Include friendlies and concealed operatives. Apply the primary target’s cover and obscured status.',
-  'torrent':        'Choose additional valid targets within X″ of the primary target and outside friendly control range. Resolve each shot separately in any order.',
-  'devastating':    'Each retained critical success immediately inflicts X damage on the target. If it starts with a distance (e.g. 1" Devastating X), inflict X damage on that operative and each other operative visible and within that distance.',
-  'sustained':      'Each critical success scores X additional normal hits.',
-  'grav':           'If the attack roll equals or exceeds the target\'s Save, discard all of their retained saves.',
-  'saturate':       'The defender cannot retain cover saves.',
-  'hot':            'After use, roll one D6: if the result is less than the weapon\'s Hit stat, inflict damage on this operative equal to the result × 2.',
-  'shock':          'The first time you strike with a critical success in each sequence, also discard one of your opponent\'s unresolved normal successes (or a critical success if there are none).',
-  'severe':         'With no critical successes, upgrade one normal success to critical. This triggers Devastating and Piercing Crits, but neither Punishing nor Rending.',
-  'punishing':      'If you retain any critical successes, you can retain one of your fails as a normal success instead of discarding it.',
-  'accurate':       'You can retain up to X attack dice as normal successes without rolling them. If more than one source gives this weapon Accurate, you can use Accurate 2 instead.',
-  'range':          'Only operatives within X" of the active operative can be valid targets.',
-  'vantage':        'Against an Engage order, shooting from at least 2″ higher grants Accurate 1, or Accurate 2 at 4″. From 2″ above, Light cover alone cannot hide a visible concealed target, but it can retain two normal saves or one critical save. When shooting up, a rampart above the targeting line within the target’s control range intervenes. A qualifying Heavy rampart gives Heavy cover.',
-};
-
-const WR_ABBREV = {
-  'sat': 'saturate', 'hvy': 'heavy', 'sil': 'silent', 'bal': 'balanced',
-  'rnd': 'rending',  'sev': 'severe', 'prc': 'piercing', 'prccrit': 'piercing crits',
-  'lim': 'limited',  'tor': 'torrent', 'dev': 'devastating', 'acc': 'accurate',
-};
-
-function findWeapRuleKey(ruleText) {
-  const raw = (ruleText || '').trim();
-  const direct = findGlossaryKey(raw);
-  if (direct) return direct;
-  // Strip leading distance ("1\" "), trailing parens+content, trailing digits/quotes/symbols
-  const stripped = raw
-    .replace(/^\d+["”]\s*/i, '')
-    .replace(/\s*\(.*$/, '')
-    .replace(/[\d"”*+\s]+$/, '')
-    .toLowerCase()
-    .replace(/\s+/g, '');
-  return WR_ABBREV[stripped] || (RULE_GLOSSARY[stripped] ? stripped : null);
-}
-
-function findGlossaryKey(text) {
-  const lower = text.toLowerCase();
-  for (const key of Object.keys(RULE_GLOSSARY)) {
-    if (lower === key || lower.startsWith(key + ' ') || lower.startsWith(key + '\t')) return key;
-    if (lower.replace(/\s+\d+.*$/, '') === key) return key;
-  }
-  return null;
-}
-
 let searchQ = "";
 let _setRuleTooltip = null;
 
-function RuleTip({ word, gkey }) {
-  const handleClick = (e) => {
+// Plain text only. Turn KTDash's small equipment tables into readable lines.
+function plainRuleText(text) {
+  return text.replace(/\*\*/g, "").replace(/\r\n?/g, "\n")
+    .replace(/^\s*\|[-:| ]+\|\s*$/gm, "")
+    .replace(/^\s*\|(.+)\|\s*$/gm, (_, row) => row.split('|').map(c => c.trim()).join(' · '))
+    .replace(/\n\s*\n\s*\n/g, '\n\n').trim();
+}
+
+function RuleTip({ word, text, weapon = false }) {
+  const show = e => {
     e.stopPropagation();
-    if (!_setRuleTooltip) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    _setRuleTooltip({ name: word, text: RULE_GLOSSARY[gkey], rect });
+    _setRuleTooltip?.({ name: word, text: plainRuleText(text), rect: e.currentTarget.getBoundingClientRect() });
   };
-  return <span className="mod-hl rule-tip" onClick={handleClick}>{word}</span>;
+  return <span role="button" tabIndex={0}
+    className={weapon ? "weap-rule-tag weap-rule-tag--tip" : "mod-hl rule-tip"}
+    onClick={show} onKeyDown={e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(e); }
+    }}>{shl(word)}</span>;
+}
+
+function WeaponTags({ rules, abilities }) {
+  if (!rules) return null;
+  return <div className="weap-rules">
+    {rules.split(',').filter(r => r.trim()).map((r, i) => {
+      const { label, text } = weaponTip(r, abilities);
+      return text ? <RuleTip key={i} word={label} text={text} weapon />
+        : <span key={i} className="weap-rule-tag">{label}</span>;
+    })}
+  </div>;
+}
+
+function CardExtras({ op, showKeywords = true }) {
+  const options = op.options || [];
+  if (!(showKeywords && op.keywords) && !options.length) return null;
+  return <details className="card-extras">
+    <summary>{[showKeywords && op.keywords && "Keywords", options.length > 0 && "Optional rules"].filter(Boolean).join(" · ")}</summary>
+    {showKeywords && op.keywords && <div className="reader-keywords">{highlightMods(op.keywords)}</div>}
+    {!!options.length && <div className="reader-credit">Available choices only. Check your selection before using a rule.</div>}
+    {options.map((o, i) => <details key={i} className="reader-entry">
+      <summary>{o.name}</summary><div className="rule-copy">{highlightMods(o.text, op.abilities)}</div>
+    </details>)}
+  </details>;
+}
+
+function Inventory({ side }) {
+  const selected = side.equipment || [];
+  const library = libraryTeamByKtId(side.killteamId);
+  const other = (library?.equipment || []).filter(e => !selected.some(s => s.name === e.name));
+  return <div className="inventory-panel">
+    <div className="ops-title">{side.teamName} · Selected ({selected.length})</div>
+    {!selected.length && <p className="ops-note">No equipment selected at the start of the battle.</p>}
+    {selected.map(e => <div key={e.id} className="equip-item">
+      <b>{e.name}</b><span className="rule-copy">{highlightMods(e.text, side.ploys)}</span>
+    </div>)}
+    {!!other.length && <details className="card-extras">
+      <summary>Other equipment · reference only ({other.length})</summary>
+      <p className="ops-note">These are library entries. They aren’t equipped in this battle.</p>
+      {other.map(e => <details className="reader-entry" key={e.id}>
+        <summary>{e.name}</summary><div className="rule-copy">{highlightMods(e.text, library.ploys)}</div>
+      </details>)}
+    </details>}
+  </div>;
 }
 
 function injuredHit(skill) {
@@ -237,35 +227,27 @@ function shl(text) {
   return parts.map((p, i) => i % 2 === 1 ? <span key={i} className="search-hl">{p}</span> : p);
 }
 
-function highlightMods(text) {
-  if (!text) return null;
-  const hits = [];
-  if (searchQ && searchQ.length >= 2) {
-    const esc = searchQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    for (const m of text.matchAll(new RegExp(esc, "gi")))
-      hits.push({ i: m.index, len: m[0].length, val: m[0], cls: "search-hl" });
+function highlightMods(raw, references = []) {
+  if (!raw) return null;
+  const text = plainRuleText(raw);
+  const hits = ruleMentions(text, references);
+  for (const [rx, cls] of [[MOD_RX, "mod-hl"], [CAPS_RX, "caps-hl"]]) {
+    for (const m of text.matchAll(rx)) {
+      if (!hits.some(h => m.index < h.i + h.len && m.index + m[0].length > h.i))
+        hits.push({ i: m.index, len: m[0].length, val: m[0], cls });
+    }
   }
-  for (const m of text.matchAll(new RegExp(MOD_RX.source, 'gi'))) {
-    if (!hits.some(h => m.index < h.i + h.len && m.index + m[0].length > h.i))
-      hits.push({ i: m.index, len: m[0].length, val: m[0], cls: 'mod-hl', gkey: findGlossaryKey(m[0]) });
-  }
-  for (const m of text.matchAll(new RegExp(CAPS_RX.source, 'g'))) {
-    if (!hits.some(h => m.index < h.i + h.len && m.index + m[0].length > h.i))
-      hits.push({ i: m.index, len: m[0].length, val: m[0], cls: 'caps-hl' });
-  }
-  hits.sort((a, b) => a.i - b.i);
   const parts = [];
   let last = 0;
-  for (const h of hits) {
-    if (h.i < last) continue;
-    if (h.i > last) parts.push(text.slice(last, h.i));
-    parts.push(h.gkey
-      ? <RuleTip key={h.i} word={h.val} gkey={h.gkey} />
-      : <span key={h.i} className={h.cls}>{h.val}</span>);
+  for (const h of hits.sort((a,b) => a.i-b.i)) {
+    if (h.i > last) parts.push(shl(text.slice(last, h.i)));
+    parts.push(h.text
+      ? <RuleTip key={h.i} word={h.val} text={h.text} />
+      : <span key={h.i} className={h.cls}>{shl(h.val)}</span>);
     last = h.i + h.len;
   }
-  if (last < text.length) parts.push(text.slice(last));
-  return parts.length ? parts : text;
+  if (last < text.length) parts.push(shl(text.slice(last)));
+  return parts;
 }
 
 function renderNotePara(text) {
@@ -1039,14 +1021,11 @@ function getRulesPdfUrl(team) {
 
 function TeamRulesLink({ team, iconOnly = false, block = false }) {
   const [open, setOpen] = useState(false);
-  const url = getRulesPdfUrl(team);
-  if (!url && (team.killteamId || team.source?.killteamId || KT_ID_MAP[team.name]) === "IMP-SFV") {
-    return <a className={block ? "res-block rules-inline-btn view-ok" : "btn btn-ghost"}
-      href="https://ktdash.app/killteams/IMP-SFV" target="_blank" rel="noreferrer"
-      aria-label="Strike Force Variel rules on KTDash">KTDash ↗</a>;
-  }
-  if (!url) return null;
-  const fullUrl = withBase(url);
+  const id = team.killteamId || team.source?.killteamId || (team.rulesPdf ? team.id : KT_ID_MAP[team.name]);
+  const library = libraryTeamByKtId(id) || (team.id === "IMP-SFV" ? team : null);
+  const url = getRulesPdfUrl(library || team);
+  if (!url && !library) return null;
+  const fullUrl = url ? withBase(url) : null;
   const filename = `${(team.name || "Team").replace(/[\\/:*?"<>|]/g, "").trim()} Rules.pdf`;
   return (
     <>
@@ -1060,13 +1039,12 @@ function TeamRulesLink({ team, iconOnly = false, block = false }) {
         <ScrollText size={block ? 26 : 16} />
         {block ? <span>Team Rules</span> : !iconOnly && <span>Team Rules</span>}
       </button>
-      {open && (
+      {open && createPortal(
         <Modal title={`${team.name || "Team"} Rules`} onClose={() => setOpen(false)} wide>
-          <a className="pdf-download-link" href={fullUrl} download={filename}>
-            <Download size={14} /> Download PDF
-          </a>
-          <iframe className="pdf-frame" src={fullUrl} title={`${team.name || "Team"} rules`} />
-        </Modal>
+          {library ? <TeamRulesReader team={library} url={fullUrl} filename={filename}
+            renderText={highlightMods} WeaponTags={WeaponTags} Options={CardExtras} />
+            : <a href={fullUrl} target="_blank" rel="noreferrer">Open original PDF</a>}
+        </Modal>, document.querySelector(".app")
       )}
     </>
   );
@@ -1542,6 +1520,7 @@ function OperativeEditor({ team, op, onSave, onClose }) {
             {custom
               ? <button className="icon-btn danger weap-del" onClick={() => removeWeapon(i)} aria-label="delete weapon"><X size={15} /></button>
               : <span className="weap-del" />}
+            <WeaponTags rules={w.rules} abilities={d.abilities} />
           </div>
         );
       })}
@@ -1559,6 +1538,7 @@ function OperativeEditor({ team, op, onSave, onClose }) {
               <div key={i} className="weap-card-line">
                 <span className="weap-card-name">{w.name}</span>
                 <span className="weap-card-stats">A {w.atk} · Hit {w.skill} · Dmg {w.dmg}</span>
+                <WeaponTags rules={w.rules} abilities={libOp?.abilities} />
               </div>
             ))}
             <span className="weap-card-tag">from datacard</span>
@@ -1576,6 +1556,7 @@ function OperativeEditor({ team, op, onSave, onClose }) {
         )}
       </div>
 
+      <CardExtras op={d} />
       <Field label="Notes / abilities">
         <textarea className="inp" rows={2} value={d.notes} onChange={(e) => set({ notes: e.target.value })} />
       </Field>
@@ -2133,6 +2114,7 @@ function LibraryView({ onAdd, onBack, onYourTeams, onRules, onJointOps }) {
 
               {isExpanded && (
                 <div className="lib-detail">
+                  <div className="lib-detail-section"><TeamRulesLink team={t} /></div>
                   <div className="lib-detail-section">
                     <div className="lib-detail-head">Operatives</div>
                     {t.operatives.map((o) => (
@@ -3678,14 +3660,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
 
       {invOpen && createPortal(
         <Modal title={`Inventory · ${side.name}`} onClose={() => setInvOpen(false)}>
-          <div className="inventory-panel">
-            <div className="ops-title">{side.teamName}</div>
-            {!side.equipment?.length
-              ? <p className="ops-note">No equipment selected for this team at the start of the battle.</p>
-              : side.equipment.map((e) => (
-                <div key={e.id} className="equip-item"><b>{e.name}</b>{e.text && <span>{highlightMods(e.text)}</span>}</div>
-              ))}
-          </div>
+          <Inventory side={side} />
         </Modal>, document.querySelector(".app")
       )}
 
@@ -3763,7 +3738,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
           if (!isActive && hasStrategySurcharge(p)) return (
             <div className="rules-block">
               <div className="ploy-name">{shl(p.name)}</div>
-              <div className="ploy-desc">{highlightMods(p.text)}</div>
+              <div className="ploy-desc">{highlightMods(p.text, side.ploys)}</div>
               <button className="btn" disabled={readOnly} onClick={() => onTogglePloy(p)}>Counter firefight · {ployCost(side,p)}CP</button>
               <button className="btn" disabled={readOnly} onClick={() => onTogglePloy(p,true)}>Counter strategy · {ployCost(side,p,true)}CP</button>
             </div>
@@ -3773,7 +3748,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
               <button className="ploy-body" onClick={() => onTogglePloy(p)}>
                 <div className="ploy-info">
                   <span className="ploy-name">{shl(p.name)}{tag && <span className="ploy-tag">{tag}</span>}</span>
-                  {p.text && <span className="ploy-desc">{highlightMods(p.text)}</span>}
+                  {p.text && <span className="ploy-desc">{highlightMods(p.text, side.ploys)}</span>}
                 </div>
                 <span className="ploy-cost">{ployCost(side,p)}CP</span>
               </button>
@@ -4249,26 +4224,7 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
                     </div>
                   </div>
                 </div>
-                {rules && (
-                  <div className="weap-rules">
-                    {rules.split(',').map((r, ri) => {
-                      const tag = r.trim();
-                      const gk = findWeapRuleKey(tag);
-                      const label = preview ? tag.replace(/^([a-z]+)(?=\d|$)/i, part => {
-                        const full = WR_ABBREV[part.toLowerCase()];
-                        return full ? full[0].toUpperCase() + full.slice(1) + " " : part;
-                      }).trim() : tag;
-                      return gk ? (
-                        <span key={ri} className="weap-rule-tag weap-rule-tag--tip"
-                          onClick={e => { e.stopPropagation(); _setRuleTooltip({ name: label, text: RULE_GLOSSARY[gk], rect: e.currentTarget.getBoundingClientRect() }); }}>
-                          {label}
-                        </span>
-                      ) : (
-                        <span key={ri} className="weap-rule-tag">{tag}</span>
-                      );
-                    })}
-                  </div>
-                )}
+                <WeaponTags rules={rules} abilities={abilities} />
               </div>
               );
             })}
@@ -4300,7 +4256,7 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
                   </button>
                 </div>
                 {effectiveOpen.has(i) && a.text && (
-                  <div className="op-ability-body">{highlightMods(a.text)}</div>
+                  <div className="op-ability-body rule-copy">{highlightMods(a.text, abilities)}</div>
                 )}
                 {effectiveOpen.has(i) && (() => {
                   // The position checkbox handles this continuous effect.
@@ -4355,6 +4311,7 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
             ))}
           </div>
         )}
+        <CardExtras op={op} />
         <div className="op-user-notes">
           {preview && <div className="scan-controls">
             <button className="view-ok" aria-expanded={tool === "actions"} onClick={e => {
@@ -4863,6 +4820,9 @@ select.inp{appearance:none}
 .grid4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px}
 .sub-head{display:flex;align-items:center;gap:6px;font-family:var(--display);font-weight:600;letter-spacing:1.5px;text-transform:uppercase;font-size:14px;color:var(--amber);margin:14px 0 8px}
 .weap-row{display:flex;align-items:center;gap:6px}
+.weap-row:has(.weap-rules){flex-wrap:wrap}
+.weap-row>.weap-rules,.weap-card-line>.weap-rules{flex-basis:100%;margin:0 0 5px 32px}
+.app .modal .weap-rule-tag{font:600 15px/1.55 var(--body)}
 .weap-row.unticked .inp{opacity:.45}
 .weap-hint{margin:0 0 6px}
 .weap-tick{width:26px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:3px 0;color:var(--muted);cursor:pointer}
@@ -4904,7 +4864,7 @@ select.inp{appearance:none}
 .modal-wide{max-width:900px}
 .modal-wide .modal-body{display:flex;flex-direction:column;gap:8px;height:82vh;padding:12px}
 .pdf-download-link{display:inline-flex;align-items:center;gap:6px;align-self:flex-end;color:var(--amber);font-size:13px;text-decoration:none;flex-shrink:0}
-.pdf-frame{flex:1;width:100%;border:1px solid var(--line);border-radius:2px;background:#fff}
+.app .rule-copy,.app .lib-eq-desc,.app .lib-ploy-desc,.app .desc-display,.app .ploy-desc{white-space:pre-line;overflow-wrap:anywhere}
 .icon-btn{background:var(--panel2);border:1px solid var(--line);color:var(--muted);width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:2px;flex-shrink:0}
 .icon-btn.danger:active{background:var(--red);color:#fff;border-color:var(--red)}
 .icon-btn.ghost{background:none;color:var(--muted)}
