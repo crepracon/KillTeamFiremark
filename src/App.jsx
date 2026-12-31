@@ -29,6 +29,7 @@ import {
 const scan = import.meta.env.MODE !== "design" || document.documentElement.hasAttribute("data-scan");
 import {
   getTurnOrder, getTurnPos, currentSideIdx, previousSideIdx, moveItem, turnPosAfterReorder, turnOrderWithout,
+  strategyCp, confirmInitiative,
 } from "./lib/turns.js";
 import {
   OP_CAP, OP_KEYS, OP_LABEL, killThresholds, sideKills, enemyStartCount, killGrade, scoreFor, tacRevealed,
@@ -1683,7 +1684,7 @@ const TERRAIN_RULES = [
 
 const TP_PHASES = [
   { name: "1. Initiative Phase", color: "var(--amber)", points: ["Roll for ini (no re-roll)", "Use team mods for roll", "Use cards (re-roll supersede)", "If tie, player with no ini wins", "Winner decides who has ini", "Loser gets +/- Turn card"] },
-  { name: "2. Strategy Phase", color: "var(--teal)", points: ["Gain 1 CP", "* If no ini get extra 1 CP", "Ready operatives", "Play strategic gambits"] },
+  { name: "2. Strategy Phase", color: "var(--teal)", points: ["TP1 gives everyone 1 CP", "From TP2, first gains 1 CP and the others gain 2 CP each", "Ready operatives", "Play strategic gambits"] },
   { name: "3. Firefight Phase", color: "var(--red)", points: ["Select ready operative", "Choose order", "Perform actions"] },
 ];
 
@@ -2406,7 +2407,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
   const illegalTeams = teams.filter((t) => !isTeamFlagged(t) && teamProblems.get(t.id).length > 0);
 
   const [season, setSeason] = useState(2026);
-  const [standardCP, setStandardCP] = useState(false);
+  const [standardCP, setStandardCP] = useState(true);
   const buildSide = (p) => {
     const t = teams.find((x) => x.id === p.teamId);
     if (!t) return null;
@@ -2610,7 +2611,7 @@ function GameSetup({ teams, setGame, gameId, setGameId, playerId }) {
           <SeasonSelect season={season} onChange={year => { setSeason(year); setCritChoice("random"); }} />
           <CritOpSelect season={season} value={critChoice} onChange={setCritChoice} />
           <label className="ops-note"><input type="checkbox" checked={standardCP} onChange={e => setStandardCP(e.target.checked)} /> Start everyone at 2 CP (Approved Ops) instead of saved CP</label>
-          <p className="ops-note">Track CP gains manually. Use the Ops panel for mission scoring.</p>
+          <p className="ops-note">Confirming turn order adds CP each Strategy phase. Everyone gains 1 CP in TP1. From TP2 the first player gains 1 CP and the others gain 2 CP each.</p>
           {mode === "online" && <p className="lobby-tacops-note">You can still change it in the lobby.</p>}
         </div>
 
@@ -2642,14 +2643,16 @@ const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 <
 const orderText = (sides, order) => order.map((i) => sides[i]?.name).join(" → ");
 
 // Up/down list of who plays 1st, 2nd, 3rd… `order` is a list of side indexes.
-function TurnOrderEditor({ sides, order, onChange, allowSitOut = false, readOnly = false }) {
+function TurnOrderEditor({ sides, order, onChange, allowSitOut = false, readOnly = false, awards }) {
   const out = sides.map((_, i) => i).filter((i) => !order.includes(i));
   return (
     <div className="turn-order">
       {order.map((sideIdx, pos) => (
         <div key={sideIdx} className="turn-order-row" style={{ borderLeftColor: groupColor(sides[sideIdx]) }}>
           <span className="turn-order-num">{ordinal(pos + 1)}</span>
-          <span className="turn-order-name">{sides[sideIdx]?.name}</span>
+          <span className="turn-order-name">{sides[sideIdx]?.name}
+            {awards?.[pos] > 0 && <strong className="order-cp">+{awards[pos]} CP</strong>}
+          </span>
           {!readOnly && (
             <>
               {allowSitOut && order.length > 1 && (
@@ -2674,15 +2677,22 @@ function TurnOrderEditor({ sides, order, onChange, allowSitOut = false, readOnly
 
 // Host's picker: either the initiative question at a new turning point, or a
 // mid-game edit.
-function TurnOrderModal({ game, asking, onSame, onSave, onClose }) {
+function TurnOrderModal({ game, asking, onSave, onClose, error }) {
   const [draft, setDraft] = useState(() => getTurnOrder(game));
+  const awards = asking ? strategyCp(game, draft) : null;
+  const addingCp = awards?.some(Boolean);
   return (
     <Modal title={asking ? `Turning Point ${game.tp}: who goes first?` : "Turn order"} onClose={onClose}>
-      <p className="muted-p">{asking ? "Roll initiative at the table, then set the order." : "Change who plays when. Sit out a player who has been wiped out."}</p>
-      <TurnOrderEditor sides={game.sides} order={draft} onChange={setDraft} allowSitOut />
+      <p className="muted-p">{!asking
+        ? "Change who plays when. This won’t change CP."
+        : game.sides.length > 2
+          ? "Put the highest roll first, then the next highest. Re-roll ties. Players sitting out get no CP."
+          : "The roll winner can go first or pass. Put whoever goes first at the top."}</p>
+      {asking && !addingCp && <p className="muted-p">CP already awarded this turning point.</p>}
+      <TurnOrderEditor sides={game.sides} order={draft} onChange={setDraft} allowSitOut awards={awards} />
+      {error && <p role="alert" className="join-error">{error}</p>}
       <div className="modal-actions">
-        <button className="btn btn-ghost" onClick={asking ? onSame : onClose}>{asking ? "Same order" : "Cancel"}</button>
-        <button className="btn btn-amber" onClick={() => onSave(draft)}>{asking ? "Use this order" : "Save order"}</button>
+        <button className="btn btn-amber" onClick={() => onSave(draft)}>{addingCp ? "Use this order and add CP" : "Save order"}</button>
       </div>
     </Modal>
   );
@@ -2761,7 +2771,11 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
 
   const patchSide = (i, fn) => {
     if (gameId) {
-      fbUpdate(fbRef(db, `games/${gameId}/sides/${i}`), fn(game.sides[i]));
+      // A guest editing an operative must not send an old CP balance over
+      // the host's new award (or the old operative over a CP adjustment).
+      const before = game.sides[i];
+      const changes = Object.entries(fn(before)).filter(([key, value]) => value !== before[key]);
+      if (changes.length) fbUpdate(fbRef(db, `games/${gameId}/sides/${i}`), Object.fromEntries(changes));
     } else {
       setGame((g) => ({ ...g, sides: g.sides.map((s, j) => (j === i ? fn(s) : s)) }));
     }
@@ -2826,7 +2840,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
   const gameOver = game.phase === "completed";
 
   const advancePhase = () => {
-    if (gameOver) return;
+    if (gameOver || game.askOrder) return;
     if (gameId) {
       if (game.phase === "initiative") {
         fbUpdate(fbRef(db, `games/${gameId}`), { phase: "strategy", turnPos: 0, askOrder: true });
@@ -2967,16 +2981,42 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
   };
 
   const [editingOrder, setEditingOrder] = useState(false);
+  const [orderError, setOrderError] = useState("");
   const askingOrder = !!game.askOrder && !gameOver;
   const patchGame = (fields) => {
     if (gameId) fbUpdate(fbRef(db, `games/${gameId}`), fields);
     else setGame((g) => ({ ...g, ...fields }));
   };
-  const closeOrder = () => { setEditingOrder(false); if (askingOrder) patchGame({ askOrder: null }); };
-  const saveOrder = (next) => {
-    patchGame({ turnOrder: next, turnPos: askingOrder ? 0 : turnPosAfterReorder(game, next), askOrder: null });
+  const closeOrder = () => {
+    setOrderError("");
     setEditingOrder(false);
-    log(`Turn order: ${orderText(game.sides, next)}`);
+    if (askingOrder) retreatPhase();
+  };
+  const saveOrder = async (next) => {
+    setOrderError("");
+    if (!askingOrder) {
+      patchGame({ turnOrder: next, turnPos: turnPosAfterReorder(game, next) });
+      setEditingOrder(false);
+      log(`Turn order: ${orderText(game.sides, next)}`);
+      return;
+    }
+    const confirm = current => confirmInitiative(current, game.tp, next);
+    if (gameId) {
+      try {
+        // Recalculate from the current server balances if a player spent CP
+        // while the host was choosing the order.
+        const result = await fbTransaction(fbRef(db, `games/${gameId}`), confirm);
+        if (!result.committed) return;
+      } catch {
+        setOrderError("Couldn’t save the order or add CP. Check your connection and try again.");
+        return;
+      }
+    } else {
+      setGame(g => confirm(g) ?? g);
+    }
+    setEditingOrder(false);
+    const awards = strategyCp(game, next);
+    log("Turn order: " + next.map((i, pos) => game.sides[i].name + (awards[pos] ? ` +${awards[pos]} CP` : "")).join(" → "));
   };
 
   const canRetreat = !(game.phase === "initiative") && !gameOver;
@@ -3000,12 +3040,12 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
               <button
                 className="phase-side-btn"
                 onClick={retreatPhase}
-                disabled={!canRetreat}
+                disabled={!canRetreat || askingOrder}
                 aria-label="go back one step"
               >
                 <ChevronLeft size={36} />
               </button>
-              <button className="phase-pill" onClick={advancePhase} disabled={gameOver}>
+              <button className="phase-pill" onClick={advancePhase} disabled={gameOver || askingOrder}>
                 {scan && (game.phase === "strategy" || game.phase === "firefight") && (
                   <span className="phase-turn">TP <b>{game.tp}</b></span>
                 )}
@@ -3137,7 +3177,7 @@ function GameBoard({ teams, game, setGame, gameId, setGameId, playerId, myPlayer
 
       {isHost && (askingOrder || editingOrder) && (
         <TurnOrderModal key={askingOrder ? `ask-${game.tp}` : "edit"} game={game} asking={askingOrder}
-          onSame={closeOrder} onSave={saveOrder} onClose={closeOrder} />
+          onSave={saveOrder} onClose={closeOrder} error={orderError} />
       )}
 
       {expendAsk && (
@@ -5127,7 +5167,8 @@ select.inp{appearance:none}
 .turn-order-row.sitting{opacity:.55}
 .turn-order-row .icon-btn:disabled{opacity:.25;cursor:default}
 .turn-order-num{font-family:var(--mono);font-size:14px;color:var(--muted);width:32px}
-.turn-order-name{flex:1;min-width:0;font-family:var(--display);font-weight:600;font-size:19px}
+.turn-order-name{flex:1;min-width:0;font-family:var(--display);font-weight:600;font-size:19px;overflow-wrap:anywhere}
+.order-cp{display:block;color:var(--teal);font:700 15px var(--body);white-space:nowrap}
 .turn-order-sit{background:none;border:1px solid var(--line2);border-radius:2px;color:var(--muted);font-size:12px;padding:5px 8px;cursor:pointer}
 
 .wound-row{display:flex;align-items:center;gap:7px}

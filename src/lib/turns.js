@@ -1,5 +1,5 @@
-// Turn order for a game. The table rolls initiative; the app only tracks
-// whose turn it is.
+// The table rolls initiative. Confirming the order starts Strategy and
+// grants CP to active players, including when the order stays the same.
 //
 //   game.turnOrder – side indexes, first player first. A side the host has
 //                    sat out is simply left off the list.
@@ -17,6 +17,28 @@ export function getTurnOrder(game) {
 }
 
 export const getTurnPos = (game) => (Number.isInteger(game?.turnPos) && game.turnPos > 0 ? game.turnPos : 0);
+
+// Keep the paid turning point with the battle CP so undoing a new turning
+// point restores both together. Reopening an already paid phase pays nothing.
+export function strategyCp(game, order) {
+  const paid = Object.values(game.sides).some(s => s.lastCpTp >= game.tp);
+  return order.map((_, pos) => paid ? 0 : game.tp === 1 || pos === 0 ? 1 : 2);
+}
+
+// Shared between local games and the online transaction. Only accept the
+// pending question for this turning point, even after a delay or double tap.
+export function confirmInitiative(game, tp, order) {
+  if (!game?.askOrder || game.phase !== "strategy" || game.tp !== tp) return;
+  const sides = Object.values(game.sides);
+  if (!order.length || new Set(order).size !== order.length ||
+      order.some(i => !Number.isInteger(i) || !sides[i])) return;
+  const awards = strategyCp(game, order);
+  order.forEach((i, pos) => {
+    if (!awards[pos]) return;
+    sides[i] = { ...sides[i], cp: (Number(sides[i].cp) || 0) + awards[pos], lastCpTp: tp };
+  });
+  return { ...game, sides, turnOrder: order, turnPos: 0, askOrder: null };
+}
 
 export function currentSideIdx(game) {
   const order = getTurnOrder(game);
