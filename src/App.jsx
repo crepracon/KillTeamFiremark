@@ -12,6 +12,7 @@ import { db, getPlayerId, generateGameCode, normalizeGame, deepNormalize, descri
 import { ref as fbRef, onValue as fbOnValue, update as fbUpdate, set as fbSet, push as fbPush, get as fbGet, runTransaction as fbTransaction } from "firebase/database";
 import libraryTeams from "./data/kt24_teams.json";
 import { seasons, critOpById, resolveCritOp } from "./lib/seasons.js";
+import { effectiveApl as calculateApl, matrixWeaponRules } from "./lib/matrix.js";
 import { ScoreToggle, OperativePicker } from "../design/BattleTools.jsx";
 import { ScanTabs, ScanSummary } from "../design/Scan.jsx";
 import { checkTeamComposition, eligibleArchetypes } from "./lib/composition.js";
@@ -173,7 +174,7 @@ const RULE_GLOSSARY = {
   'shock':          'The first time you strike with a critical success in each sequence, also discard one of your opponent\'s unresolved normal successes (or a critical success if there are none).',
   'severe':         'With no critical successes, upgrade one normal success to critical. This triggers Devastating and Piercing Crits, but neither Punishing nor Rending.',
   'punishing':      'If you retain any critical successes, you can retain one of your fails as a normal success instead of discarding it.',
-  'accurate':       'You can retain up to X attack dice as normal successes without rolling them.',
+  'accurate':       'You can retain up to X attack dice as normal successes without rolling them. If more than one source gives this weapon Accurate, you can use Accurate 2 instead.',
   'range':          'Only operatives within X" of the active operative can be valid targets.',
   'vantage':        'Against an Engage order, shooting from at least 2″ higher grants Accurate 1, or Accurate 2 at 4″. From 2″ above, Light cover alone cannot hide a visible concealed target, but it can retain two normal saves or one critical save. When shooting up, a rampart above the targeting line within the target’s control range intervenes. A qualifying Heavy rampart gives Heavy cover.',
 };
@@ -3787,6 +3788,7 @@ function SidePanel({ side, sides, ops, onCp, onVp, onNormalKills, onSmallKills, 
                 <div key={o.id} data-focused={import.meta.env.MODE === "design" && o === focused ? "yes" : undefined}
                   style={!scan && o.id === pinnedOpId ? { outline: "2px solid var(--amber)", borderRadius: 3 } : {}}>
                   <OperativeCard op={o}
+                    canUseMatrix={side.killteamId === "NEC-CAN"} readOnly={readOnly}
                     preview={scan ? {
                       open: !compact || searchQ.length >= 2,
                       toggle: () => setCompact(v => !v)
@@ -3843,9 +3845,6 @@ const opAplEffects = (op) => {
   if (e && typeof e === "object") return Object.values(e).filter(Boolean);
   return [];
 };
-// Core rules: APL changes total at most ±1 from its normal APL.
-const opAplModifier = (op) => Math.max(-1, Math.min(1, opAplEffects(op).reduce((n, e) => n + (e.delta > 0 ? 1 : e.delta < 0 ? -1 : 0), 0)));
-const opEffectiveApl = (op) => Math.max(0, opBaseApl(op) + opAplModifier(op));
 
 // An operative's activation ends when it's marked Expended. An "until its next
 // activation ends" effect gained part-way through the current activation is
@@ -3954,7 +3953,7 @@ function backfillBaseApl(game, teams) {
   return changed ? { ...game, sides } : null;
 }
 
-function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, otherSides, onAddAplEffect, onRemoveAplEffect, preview }) {
+function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, otherSides, onAddAplEffect, onRemoveAplEffect, preview, canUseMatrix, readOnly }) {
   const [tool, setTool] = useState("");
   const [openAbilities, setOpenAbilities] = useState(new Set());
   const [notesOpen, setNotesOpen] = useState(false);
@@ -3980,9 +3979,10 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
     onChange({ usedActions: next });
   };
 
-  const effectiveApl = opEffectiveApl(op);
+  const insideMatrix = canUseMatrix && op.insideMatrix === true;
   const apSpent = opApSpent(op);
   const aplEffects = opAplEffects(op);
+  const effectiveApl = calculateApl(opBaseApl(op), aplEffects, insideMatrix);
   const status = opStatus(op);
   const expended = status === "expended";
   const displayApl = expended ? 0 : Math.max(0, effectiveApl - apSpent - usedAbilitiesArr.length - usedActionsArr.length);
@@ -4050,6 +4050,14 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
       {preview && <ScanSummary {...preview} op={op} name={shl(op.name)} ap={displayApl}
         status={down ? "Down" : expended ? "Spent" : injured ? "Injured" : "Ready"}
         injured={injured} tool={tool} choose={t => setTool(t === tool && preview.open ? "" : t)} />}
+      {canUseMatrix && (!preview || preview.open) && (
+        <label className="matrix-toggle">
+          <input type="checkbox" checked={insideMatrix} disabled={readOnly}
+            onChange={e => onChange({ insideMatrix: e.target.checked })} />
+          Inside Matrix
+          <span aria-live="polite">APL {effectiveApl}</span>
+        </label>
+      )}
       <div className="op-id">
         <div className="op-name">{shl(op.name)}{expended && !down && <span className="expended-badge">Expended</span>}</div>
         <div className="op-role">{op.role}</div>
@@ -4124,10 +4132,10 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
               className="weap-rule-tag weap-rule-tag--tip"
               onClick={e => {
                 e.stopPropagation();
-                if (_setRuleTooltip) _setRuleTooltip({ name: `Accurate ${op.vantage}`, text: RULE_GLOSSARY['accurate'], rect: e.currentTarget.getBoundingClientRect() });
+                if (_setRuleTooltip) _setRuleTooltip({ name: `Accurate ${insideMatrix ? 2 : op.vantage}`, text: RULE_GLOSSARY['accurate'], rect: e.currentTarget.getBoundingClientRect() });
               }}
             >
-              Accurate {op.vantage}
+              Accurate {insideMatrix ? 2 : op.vantage}
             </span>
           )}
         </div>
@@ -4162,6 +4170,7 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
           <div className="op-weapons">
             {preview && <div className="scan-columns"><span>Weapons</span><span>ATK</span><span>HIT</span><span>DMG</span></div>}
             {carriedWeapons(op.weapons).map((w) => {
+              const rules = matrixWeaponRules(w.rules, insideMatrix);
               const rc = w.rc || (w.type === "melee" ? "melee" : "short");
               return (
               <div key={w.id} className="op-weap">
@@ -4191,9 +4200,9 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
                     </div>
                   </div>
                 </div>
-                {w.rules && (
+                {rules && (
                   <div className="weap-rules">
-                    {w.rules.split(',').map((r, ri) => {
+                    {rules.split(',').map((r, ri) => {
                       const tag = r.trim();
                       const gk = findWeapRuleKey(tag);
                       const label = preview ? tag.replace(/^([a-z]+)(?=\d|$)/i, part => {
@@ -4245,6 +4254,8 @@ function OperativeCard({ op, onChange, onLog, cp, onCp, sideIdx, friendlyOps, ot
                   <div className="op-ability-body">{highlightMods(a.text)}</div>
                 )}
                 {effectiveOpen.has(i) && (() => {
+                  // The position checkbox handles this continuous effect.
+                  if (canUseMatrix && /^obelisk node matrix$/i.test(a.name?.trim())) return null;
                   const change = parseAplChange(a.text);
                   if (!change || !onAddAplEffect) return null;
                   const { delta, target, until } = change;
@@ -4992,6 +5003,11 @@ select.inp{appearance:none}
 
 /* operative card */
 .op-grid{display:flex;flex-direction:column;gap:10px}
+.matrix-toggle{display:flex;align-items:center;gap:10px;min-height:50px;border-bottom:1px solid var(--line);font-size:16px;font-weight:600;cursor:pointer}
+.matrix-toggle input{margin:0;width:26px;height:26px;accent-color:var(--amber)}
+.matrix-toggle span{margin-left:auto;font-variant-numeric:tabular-nums}
+.matrix-toggle:has(:checked){color:var(--amber)}
+.matrix-toggle:has(:disabled){cursor:default}
 .op-card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--green);padding:11px 12px;border-radius:2px;transition:border-color .15s}
 .op-card.injured{border-left-color:var(--red)}
 .op-card.down{border-left-color:var(--down);opacity:.62}
