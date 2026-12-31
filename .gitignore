@@ -3,4 +3,5 @@ dist/
 .env
 *.local
 downloads/
+public/rule-pages/
 data/.ktdash-raw-staging.json

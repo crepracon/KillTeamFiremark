@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/build-rule-pages.mjs",
+    "predesign": "node scripts/build-rule-pages.mjs",
+    "prebuild": "node scripts/build-rule-pages.mjs",
     "dev": "vite",
     "design": "vite --config design/vite.config.js --mode design",
     "build": "vite build",
